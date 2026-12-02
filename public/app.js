@@ -354,13 +354,13 @@
   const rxImg = (name) => `<img src="/rx/${name}.webp" alt="" draggable="false">`;
   const rxIcon = (x) => rxImg(x.id);
   RX.throws.forEach((x) => { new Image().src = `/rx/${x.id}.webp`; });   // load before the first throw arrives
-  // The 🍅 button: stickers and the mute switch. Throwing: tap a player's seat, the items open beside it.
-  let rxTarget = null;   // seat the open panel throws at, or null for the sticker panel
+  // Stickers: tap your own seat (or the 🍅 button, which also holds the mute switch). Throwing: tap another player's seat.
+  let rxTarget = null;   // seat the open panel sits beside (another player = throwables, my own = stickers), or null for the 🍅 button's panel
   function renderReactPanel() {
     const wait = Date.now() - rxSentAt < RX_WAIT, dis = wait ? ' disabled' : '';
     const btn = (x) => `<button data-throw="${x.id}" title="${esc(T(x.name))}" aria-label="${esc(T(x.name))}"${dis}>${rxIcon(x)}</button>`;
     const row = (kind) => RX.throws.filter((x) => x.kind === kind).map(btn).join('');
-    $('reactPanel').innerHTML = rxTarget === null
+    $('reactPanel').innerHTML = rxTarget === null || rxTarget === room.mySeat
       ? `<h4>${T('Stickers')}</h4><div class="row">${RX.stickers.map((s) => `<button class="${/^\p{Extended_Pictographic}/u.test(s.text) ? '' : 'txt'}" data-sticker="${s.id}"${dis}>${s.text}</button>`).join('')}</div>
         <p class="tip">${T('Tap a player to throw something at them.')}</p>
         <label><input type="checkbox" id="rxMute"${rxMuted() ? ' checked' : ''}> ${T('Mute throws')}</label>`
@@ -393,7 +393,7 @@
     closeReactPanel();
     rxSentAt = Date.now();
     if (b.dataset.sticker) socket.emit('sticker', { id: b.dataset.sticker });
-    else if (b.dataset.throw && to !== null) socket.emit('throw', { to, item: b.dataset.throw });
+    else if (b.dataset.throw && to !== null && to !== room.mySeat) socket.emit('throw', { to, item: b.dataset.throw });
   };
   document.addEventListener('pointerdown', (e) => {
     if (!$('reactPanel').classList.contains('hidden') && !e.target.closest('#reactPanel, #reactBtn')) closeReactPanel();
@@ -405,7 +405,7 @@
   $('seats').addEventListener('pointerup', (e) => {
     if (e.target.closest('button') || !room || !room.reactions || room.mySeat === null) return;
     const el = e.target.closest('.seat'), s = el && room.seats[Number(el.dataset.seat)];
-    if (s && s.kind !== 'empty' && s.seat !== room.mySeat) openReactPanel(s.seat);
+    if (s && s.kind !== 'empty') openReactPanel(s.seat);
   });
   const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2];
   const at = ([x, y], s = 1, extra = '') => `translate(${x}px, ${y}px) scale(${s}) ${extra}`;

@@ -351,7 +351,9 @@
   const rxMuted = () => store.get('g56mute', '') === '1';
   let rxSentAt = 0;
   const RX_WAIT = 5000;
-  const rxIcon = (x) => x.svg || x.emoji;
+  const rxImg = (name) => `<img src="/rx/${name}.webp" alt="" draggable="false">`;
+  const rxIcon = (x) => rxImg(x.id);
+  RX.throws.forEach((x) => { new Image().src = `/rx/${x.id}.webp`; });   // load before the first throw arrives
   function renderReactPanel() {
     const wait = Date.now() - rxSentAt < RX_WAIT;
     const btn = (x, attr) => `<button ${attr} title="${esc(T(x.name))}" aria-label="${esc(T(x.name))}"${wait ? ' disabled' : ''}>${rxIcon(x)}</button>`;
@@ -408,14 +410,12 @@
     setTimeout(() => el.remove(), 4000);   // whatever happens to the animations
     return el;
   }
-  const tint = (svg, map) => Object.entries(map).reduce((s, [a, b]) => s.split(a).join(b), svg);
-  const RED_SPLAT = () => tint(RX.fx.splat, { '#F2C318': '#D7261E', '#F28C18': '#A3161A', '#FFF3B0': '#F79A8E' });
   async function flyThrow(from, to, item) {
     const x = RX.throws.find((t) => t.id === item), ra = seatBox(from), rb = seatBox(to);
     if (!x || !ra || !rb) return;
     const a = centre(ra), b = centre(rb);
     const el = fxEl(rxIcon(x));
-    const spin = item === 'slipper' ? 'rotate(900deg)' : item === 'payasam' ? '' : 'rotate(25deg)';
+    const spin = item === 'slipper' ? 'rotate(665deg)' : item === 'payasam' ? '' : 'rotate(25deg)';
     const mid = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 60];   // a little arc
     await el.animate([{ transform: at(a, .6) }, { transform: at(mid, 1, spin ? 'rotate(240deg)' : ''), offset: .5 }, { transform: at(b, 1.1, spin) }],
       { duration: 700, easing: 'cubic-bezier(.25,.7,.35,1)', fill: 'forwards' }).finished.catch(() => {});
@@ -423,13 +423,19 @@
     const seatFx = (cls) => { const s = seatEl(to); if (s) { s.classList.remove(cls); void s.offsetWidth; s.classList.add(cls); setTimeout(() => s.classList.remove(cls), 1000); } };
     const top = [b[0], rb.top + 6];
     if (item === 'egg' || item === 'tomato') {
-      el.innerHTML = item === 'egg' ? RX.fx.splat : RED_SPLAT();
+      el.innerHTML = rxImg(RX.fx[item]);
       el.style.fontSize = `${Math.min(96, Math.max(56, rb.width * .9))}px`;
       await land([{ transform: at(b, .3), opacity: 1 }, { transform: at(b, 1.05), opacity: .95, offset: .25 }, { transform: at([b[0], b[1] + 14], 1, 'scaleY(1.15)'), opacity: 0 }], 1100);
     } else if (item === 'water') {
-      el.innerHTML = RX.fx.splash;
+      el.innerHTML = rxImg(RX.fx.water);
       el.style.fontSize = `${Math.min(100, Math.max(60, rb.width))}px`;
       await land([{ transform: at(b, .4), opacity: 1 }, { transform: at(b, 1.2), opacity: 0 }], 800);
+    } else if (item === 'slipper') {   // a few whacks on the seat, the seat jolting at each one
+      const up = [b[0] + 18, b[1] - 34], hit = [b[0], b[1] - 4], f = [];
+      for (let i = 0; i < 3; i++) f.push({ transform: at(up, 1.1, 'rotate(-55deg)'), offset: i / 3 }, { transform: at(hit, 1.15, 'rotate(20deg)'), offset: i / 3 + .2 });
+      f.push({ transform: at(hit, 1.1, 'rotate(20deg)'), opacity: 1, offset: .9 }, { transform: at(hit, 1, 'rotate(20deg)'), opacity: 0 });
+      [0, 1, 2].forEach((i) => setTimeout(() => seatFx('react-shake'), 230 + i * 380));
+      await land(f, 1250);
     } else if (item === 'coconut') {
       seatFx('react-shake');
       await land([{ transform: at(b, 1.1) }, { transform: at([b[0], b[1] + 10], 1), offset: .3 }, { transform: at([b[0], b[1] + 10], 1), opacity: 0 }], 900);

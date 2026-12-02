@@ -19,7 +19,7 @@ const REACTIONS = require('../public/reactions');
   assert.equal(checkReaction(room, 4, 'wave', { id: 'ayyo' }, 9e9), null);
   assert.equal(REACTIONS.throws.length, 12);
   assert.equal(REACTIONS.stickers.length, 11);
-  assert.ok(REACTIONS.fx.splat && REACTIONS.fx.splash);
+  for (const f of [...REACTIONS.throws.map((x) => x.id), ...Object.values(REACTIONS.fx)]) assert.ok(require('fs').existsSync(require('path').join(__dirname, '../public/rx', f + '.webp')), 'missing picture ' + f);
   console.log('react checks passed');
 }
 

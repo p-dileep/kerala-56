@@ -354,52 +354,59 @@
   const rxImg = (name) => `<img src="/rx/${name}.webp" alt="" draggable="false">`;
   const rxIcon = (x) => rxImg(x.id);
   RX.throws.forEach((x) => { new Image().src = `/rx/${x.id}.webp`; });   // load before the first throw arrives
+  // The 🍅 button: stickers and the mute switch. Throwing: tap a player's seat, the items open beside it.
+  let rxTarget = null;   // seat the open panel throws at, or null for the sticker panel
   function renderReactPanel() {
-    const wait = Date.now() - rxSentAt < RX_WAIT;
-    const btn = (x, attr) => `<button ${attr} title="${esc(T(x.name))}" aria-label="${esc(T(x.name))}"${wait ? ' disabled' : ''}>${rxIcon(x)}</button>`;
-    $('reactPanel').innerHTML = `<h4>${T('Stickers')}</h4><div class="row">${RX.stickers.map((s) => `<button class="${/^\p{Extended_Pictographic}/u.test(s.text) ? '' : 'txt'}" data-sticker="${s.id}"${wait ? ' disabled' : ''}>${s.text}</button>`).join('')}</div>
-      <h4>${T('For a bad play')}</h4><div class="row bad">${RX.throws.filter((x) => x.kind === 'bad').map((x) => btn(x, `data-throw="${x.id}"`)).join('')}</div>
-      <h4>${T('For a good play')}</h4><div class="row good">${RX.throws.filter((x) => x.kind === 'good').map((x) => btn(x, `data-throw="${x.id}"`)).join('')}</div>
-      <label><input type="checkbox" id="rxMute"${rxMuted() ? ' checked' : ''}> ${T('Mute throws')}</label>`;
+    const wait = Date.now() - rxSentAt < RX_WAIT, dis = wait ? ' disabled' : '';
+    const btn = (x) => `<button data-throw="${x.id}" title="${esc(T(x.name))}" aria-label="${esc(T(x.name))}"${dis}>${rxIcon(x)}</button>`;
+    const row = (kind) => RX.throws.filter((x) => x.kind === kind).map(btn).join('');
+    $('reactPanel').innerHTML = rxTarget === null
+      ? `<h4>${T('Stickers')}</h4><div class="row">${RX.stickers.map((s) => `<button class="${/^\p{Extended_Pictographic}/u.test(s.text) ? '' : 'txt'}" data-sticker="${s.id}"${dis}>${s.text}</button>`).join('')}</div>
+        <p class="tip">${T('Tap a player to throw something at them.')}</p>
+        <label><input type="checkbox" id="rxMute"${rxMuted() ? ' checked' : ''}> ${T('Mute throws')}</label>`
+      : `<h4 class="who">${T('Throw at: {0}', esc(room.seats[rxTarget].name))}</h4>
+        <h4>${T('For a bad play')}</h4><div class="row bad">${row('bad')}</div>
+        <h4>${T('For a good play')}</h4><div class="row good">${row('good')}</div>`;
     if (wait) setTimeout(() => { if (!$('reactPanel').classList.contains('hidden')) renderReactPanel(); }, RX_WAIT - (Date.now() - rxSentAt) + 50);
   }
-  function closeReactPanel() { $('reactPanel').classList.add('hidden'); }
-  function openReactPanel() {
+  function closeReactPanel() { $('reactPanel').classList.add('hidden'); rxTarget = null; }
+  function openReactPanel(target = null) {
+    rxTarget = target;
+    const p = $('reactPanel');
     renderReactPanel();
-    $('reactPanel').style.top = `${document.querySelector('.topbar').getBoundingClientRect().bottom + 6}px`;
-    $('reactPanel').classList.remove('hidden');
+    p.classList.remove('hidden');
+    p.classList.toggle('at-seat', target !== null);
+    if (target === null) { Object.assign(p.style, { left: '', right: '8px', top: `${document.querySelector('.topbar').getBoundingClientRect().bottom + 6}px` }); return; }
+    // beside the seat: below it if there is room, else above; always inside the screen
+    const r = seatBox(target), w = p.offsetWidth, h = p.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    if (!r) return closeReactPanel();
+    const left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2));
+    const top = r.bottom + 6 + h <= vh - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - h);
+    Object.assign(p.style, { left: `${left}px`, right: 'auto', top: `${top}px` });
   }
-  $('reactBtn').onclick = () => ($('reactPanel').classList.contains('hidden') ? openReactPanel() : closeReactPanel());
+  $('reactBtn').onclick = () => ($('reactPanel').classList.contains('hidden') || rxTarget !== null ? openReactPanel() : closeReactPanel());
   $('reactPanel').onclick = (e) => {
     const b = e.target.closest('button');
     if (e.target.id === 'rxMute') { store.set('g56mute', e.target.checked ? '1' : ''); return; }
     if (!b || b.disabled) return;
+    const to = rxTarget;
     closeReactPanel();
-    if (b.dataset.sticker) { rxSentAt = Date.now(); socket.emit('sticker', { id: b.dataset.sticker }); }
-    else if (b.dataset.throw) aimThrow(b.dataset.throw);
+    rxSentAt = Date.now();
+    if (b.dataset.sticker) socket.emit('sticker', { id: b.dataset.sticker });
+    else if (b.dataset.throw && to !== null) socket.emit('throw', { to, item: b.dataset.throw });
   };
   document.addEventListener('pointerdown', (e) => {
     if (!$('reactPanel').classList.contains('hidden') && !e.target.closest('#reactPanel, #reactBtn')) closeReactPanel();
   });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('reactPanel').classList.contains('hidden')) closeReactPanel(); });
   const seatEl = (i) => document.querySelector(`#seats .seat[data-seat="${i}"]`);
   const seatBox = (i) => { const el = seatEl(i), r = el && el.getBoundingClientRect(); return r && r.width ? r : null; };
-  // pick the target: a layer over the whole table with one ring on every other occupied seat (the seat buttons underneath stay untouched)
-  function aimThrow(item) {
-    const layer = document.createElement('div');
-    layer.className = 'react-aim';
-    const targets = room.seats.filter((s) => s.kind !== 'empty' && s.seat !== room.mySeat).map((s) => [s, seatBox(s.seat)]).filter(([, r]) => r);
-    layer.innerHTML = `<div class="hint">${T('Pick a player')} <button data-cancel>${T('Cancel')}</button></div>`
-      + targets.map(([s, r]) => `<button class="target" data-to="${s.seat}" title="${esc(s.name)}" aria-label="${esc(s.name)}" style="left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px"></button>`).join('');
-    const done = () => { layer.remove(); document.removeEventListener('keydown', esc_); };
-    const esc_ = (e) => { if (e.key === 'Escape') done(); };
-    layer.onclick = (e) => {
-      const t = e.target.closest('[data-to]');
-      if (t) { rxSentAt = Date.now(); socket.emit('throw', { to: Number(t.dataset.to), item }); }
-      done();
-    };
-    document.addEventListener('keydown', esc_);
-    document.body.appendChild(layer);
-  }
+  // pointerup, not click: a tap on a seat re-draws the seats on pointerdown (touch seat actions), which can swallow the click
+  $('seats').addEventListener('pointerup', (e) => {
+    if (e.target.closest('button') || !room || !room.reactions || room.mySeat === null) return;
+    const el = e.target.closest('.seat'), s = el && room.seats[Number(el.dataset.seat)];
+    if (s && s.kind !== 'empty' && s.seat !== room.mySeat) openReactPanel(s.seat);
+  });
   const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2];
   const at = ([x, y], s = 1, extra = '') => `translate(${x}px, ${y}px) scale(${s}) ${extra}`;
   function fxEl(html, cls = '') {
@@ -897,7 +904,8 @@
     $('concedeBtn').classList.toggle('hidden', !(g && g.phase === 'playing' && room.mySeat !== null && !room.concede));
     $('resetChipsBtn').classList.toggle('hidden', !(g && room.isHost));
     $('reactBtn').classList.toggle('hidden', !(room.reactions && room.mySeat !== null));
-    if (room.mySeat === null) $('reactPanel').classList.add('hidden');
+    if (room.mySeat === null || (rxTarget !== null && room.seats[rxTarget].kind === 'empty')) closeReactPanel();
+    $('table').classList.toggle('rx-on', !!(room.reactions && room.mySeat !== null));
     $('roomCode').textContent = room.fixed ? T('{0}-player table', room.players) : room.code;
     $('codeChip').classList.toggle('fixed', !!room.fixed);
     // my own auction: the bid panel keeps its room until play starts, so the table does not jump on every turn

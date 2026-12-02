@@ -751,13 +751,9 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
 .react-panel .bad button { border-color: rgba(194,57,74,.45); }
 .react-panel .good button { border-color: rgba(200,150,46,.55); }
 .react-panel label { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: .85rem; cursor: pointer; }
-.react-aim { position: fixed; inset: 0; z-index: 28; background: rgba(4,20,24,.35); }
-.react-aim .hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center;
-  background: rgba(8,42,48,.95); border: 1px solid var(--kasavu); border-radius: 999px; padding: 6px 8px 4px 14px; white-space: nowrap; }
-.react-aim .hint button { border: 0; border-radius: 999px; padding: 4px 12px; background: var(--ivory); color: var(--ink); cursor: pointer; font-family: inherit; }
-.react-aim .target { position: absolute; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50%; cursor: pointer;
-  border: 3px dashed var(--kasavu); background: rgba(200,150,46,.18); animation: react-pulse 1s ease-in-out infinite; }
-@keyframes react-pulse { 50% { transform: translate(-50%, -50%) scale(1.12); } }
+.react-panel .tip { margin: 8px 0 0; font-size: .85rem; opacity: .8; }
+.react-panel .who { color: var(--ivory); opacity: 1; font-size: .95rem; margin-top: 0; }
+#table.rx-on .seat:not(.me):not(.empty) { cursor: pointer; }
 .react-fx { position: fixed; left: 0; top: 0; z-index: 27; pointer-events: none; font-size: clamp(30px, 6vw, 46px); line-height: 1;
   width: 1.4em; height: 1.4em; margin: -.7em 0 0 -.7em; display: grid; place-items: center; will-change: transform; }
 .react-fx img { width: 100%; height: 100%; }

@@ -343,6 +343,132 @@
       else await (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl, { navigationUI: 'hide' });
     } catch { toast(T('Full screen is not available in this browser.')); }
   };
+
+  // ------------------------------------------------------------ throwables and stickers
+  // A seated player throws an item at another seat or shows a sticker over their own; the server passes it on to
+  // the room once and keeps nothing. Anyone can mute them on their own screen (g56mute).
+  const RX = window.REACTIONS;
+  const rxMuted = () => store.get('g56mute', '') === '1';
+  let rxSentAt = 0;
+  const RX_WAIT = 5000;
+  const rxIcon = (x) => x.svg || x.emoji;
+  function renderReactPanel() {
+    const wait = Date.now() - rxSentAt < RX_WAIT;
+    const btn = (x, attr) => `<button ${attr} title="${esc(T(x.name))}" aria-label="${esc(T(x.name))}"${wait ? ' disabled' : ''}>${rxIcon(x)}</button>`;
+    $('reactPanel').innerHTML = `<h4>${T('Stickers')}</h4><div class="row">${RX.stickers.map((s) => `<button class="${/^\p{Extended_Pictographic}/u.test(s.text) ? '' : 'txt'}" data-sticker="${s.id}"${wait ? ' disabled' : ''}>${s.text}</button>`).join('')}</div>
+      <h4>${T('For a bad play')}</h4><div class="row bad">${RX.throws.filter((x) => x.kind === 'bad').map((x) => btn(x, `data-throw="${x.id}"`)).join('')}</div>
+      <h4>${T('For a good play')}</h4><div class="row good">${RX.throws.filter((x) => x.kind === 'good').map((x) => btn(x, `data-throw="${x.id}"`)).join('')}</div>
+      <label><input type="checkbox" id="rxMute"${rxMuted() ? ' checked' : ''}> ${T('Mute throws')}</label>`;
+    if (wait) setTimeout(() => { if (!$('reactPanel').classList.contains('hidden')) renderReactPanel(); }, RX_WAIT - (Date.now() - rxSentAt) + 50);
+  }
+  function closeReactPanel() { $('reactPanel').classList.add('hidden'); }
+  function openReactPanel() {
+    renderReactPanel();
+    $('reactPanel').style.top = `${document.querySelector('.topbar').getBoundingClientRect().bottom + 6}px`;
+    $('reactPanel').classList.remove('hidden');
+  }
+  $('reactBtn').onclick = () => ($('reactPanel').classList.contains('hidden') ? openReactPanel() : closeReactPanel());
+  $('reactPanel').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (e.target.id === 'rxMute') { store.set('g56mute', e.target.checked ? '1' : ''); return; }
+    if (!b || b.disabled) return;
+    closeReactPanel();
+    if (b.dataset.sticker) { rxSentAt = Date.now(); socket.emit('sticker', { id: b.dataset.sticker }); }
+    else if (b.dataset.throw) aimThrow(b.dataset.throw);
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('reactPanel').classList.contains('hidden') && !e.target.closest('#reactPanel, #reactBtn')) closeReactPanel();
+  });
+  const seatEl = (i) => document.querySelector(`#seats .seat[data-seat="${i}"]`);
+  const seatBox = (i) => { const el = seatEl(i), r = el && el.getBoundingClientRect(); return r && r.width ? r : null; };
+  // pick the target: a layer over the whole table with one ring on every other occupied seat (the seat buttons underneath stay untouched)
+  function aimThrow(item) {
+    const layer = document.createElement('div');
+    layer.className = 'react-aim';
+    const targets = room.seats.filter((s) => s.kind !== 'empty' && s.seat !== room.mySeat).map((s) => [s, seatBox(s.seat)]).filter(([, r]) => r);
+    layer.innerHTML = `<div class="hint">${T('Pick a player')} <button data-cancel>${T('Cancel')}</button></div>`
+      + targets.map(([s, r]) => `<button class="target" data-to="${s.seat}" title="${esc(s.name)}" aria-label="${esc(s.name)}" style="left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px"></button>`).join('');
+    const done = () => { layer.remove(); document.removeEventListener('keydown', esc_); };
+    const esc_ = (e) => { if (e.key === 'Escape') done(); };
+    layer.onclick = (e) => {
+      const t = e.target.closest('[data-to]');
+      if (t) { rxSentAt = Date.now(); socket.emit('throw', { to: Number(t.dataset.to), item }); }
+      done();
+    };
+    document.addEventListener('keydown', esc_);
+    document.body.appendChild(layer);
+  }
+  const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+  const at = ([x, y], s = 1, extra = '') => `translate(${x}px, ${y}px) scale(${s}) ${extra}`;
+  function fxEl(html, cls = '') {
+    const el = document.createElement('div');
+    el.className = `react-fx ${cls}`;
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4000);   // whatever happens to the animations
+    return el;
+  }
+  const tint = (svg, map) => Object.entries(map).reduce((s, [a, b]) => s.split(a).join(b), svg);
+  const RED_SPLAT = () => tint(RX.fx.splat, { '#F2C318': '#D7261E', '#F28C18': '#A3161A', '#FFF3B0': '#F79A8E' });
+  async function flyThrow(from, to, item) {
+    const x = RX.throws.find((t) => t.id === item), ra = seatBox(from), rb = seatBox(to);
+    if (!x || !ra || !rb) return;
+    const a = centre(ra), b = centre(rb);
+    const el = fxEl(rxIcon(x));
+    const spin = item === 'slipper' ? 'rotate(900deg)' : item === 'payasam' ? '' : 'rotate(25deg)';
+    const mid = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 60];   // a little arc
+    await el.animate([{ transform: at(a, .6) }, { transform: at(mid, 1, spin ? 'rotate(240deg)' : ''), offset: .5 }, { transform: at(b, 1.1, spin) }],
+      { duration: 700, easing: 'cubic-bezier(.25,.7,.35,1)', fill: 'forwards' }).finished.catch(() => {});
+    const land = (frames, ms = 900) => el.animate(frames, { duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
+    const seatFx = (cls) => { const s = seatEl(to); if (s) { s.classList.remove(cls); void s.offsetWidth; s.classList.add(cls); setTimeout(() => s.classList.remove(cls), 1000); } };
+    const top = [b[0], rb.top + 6];
+    if (item === 'egg' || item === 'tomato') {
+      el.innerHTML = item === 'egg' ? RX.fx.splat : RED_SPLAT();
+      el.style.fontSize = `${Math.min(96, Math.max(56, rb.width * .9))}px`;
+      await land([{ transform: at(b, .3), opacity: 1 }, { transform: at(b, 1.05), opacity: .95, offset: .25 }, { transform: at([b[0], b[1] + 14], 1, 'scaleY(1.15)'), opacity: 0 }], 1100);
+    } else if (item === 'water') {
+      el.innerHTML = RX.fx.splash;
+      el.style.fontSize = `${Math.min(100, Math.max(60, rb.width))}px`;
+      await land([{ transform: at(b, .4), opacity: 1 }, { transform: at(b, 1.2), opacity: 0 }], 800);
+    } else if (item === 'coconut') {
+      seatFx('react-shake');
+      await land([{ transform: at(b, 1.1) }, { transform: at([b[0], b[1] + 10], 1), offset: .3 }, { transform: at([b[0], b[1] + 10], 1), opacity: 0 }], 900);
+    } else if (item === 'chilli') {
+      seatFx('react-hot');
+      const steam = fxEl('💨');
+      steam.animate([{ transform: at([b[0] + 20, b[1] - 10], .6), opacity: 0 }, { transform: at([b[0] + 26, b[1] - 50], 1), opacity: 1, offset: .4 }, { transform: at([b[0] + 30, b[1] - 80], 1.2), opacity: 0 }], { duration: 900, fill: 'forwards' }).finished.then(() => steam.remove(), () => steam.remove());
+      await land([{ transform: at(b, 1.1), opacity: 1 }, { transform: at(b, 1), opacity: 0 }], 900);
+    } else if (item === 'crown') {
+      await land([{ transform: at(b, 1.1) }, { transform: at(top, 1), offset: .3 }, { transform: at(top, 1), offset: .85, opacity: 1 }, { transform: at(top, 1), opacity: 0 }], 1100);
+    } else if (item === 'garland' || item === 'ponnada') {
+      el.style.fontSize = `${Math.min(72, Math.max(48, rb.width * .8))}px`;
+      await land([{ transform: at([b[0], b[1] - 30], 1.3) }, { transform: at(b, 1), offset: .35 }, { transform: at(b, 1), offset: .85, opacity: 1 }, { transform: at(b, 1), opacity: 0 }], 1200);
+    } else if (item === 'clap') {
+      await land([{ transform: at(b, 1.1) }, { transform: at(b, 1.4), offset: .2 }, { transform: at(b, 1.1), offset: .4 }, { transform: at(b, 1.4), offset: .6 }, { transform: at(b, 1.1), opacity: 1, offset: .8 }, { transform: at(b, 1.1), opacity: 0 }], 1000);
+    } else if (item === 'fireworks') {
+      const COLS = ['#F4A23C', '#FBF6E9', '#D9A93A', '#C2394A', '#6FB53A', '#4FA3E0'];
+      for (let i = 0; i < 12; i++) {
+        const s = fxEl('', 'spark'), ang = (i / 12) * 2 * Math.PI, d = Math.max(50, rb.width * .7);
+        s.style.background = COLS[i % COLS.length];
+        s.animate([{ transform: at(top, 1), opacity: 1 }, { transform: at([top[0] + Math.cos(ang) * d, top[1] + Math.sin(ang) * d], .6), opacity: 0 }], { duration: 800, easing: 'ease-out', fill: 'forwards' }).finished.then(() => s.remove(), () => s.remove());
+      }
+      await land([{ transform: at(b, 1.1), opacity: 1 }, { transform: at(top, 1.5), opacity: 0 }], 800);
+    } else {   // payasam: comes to rest beside them
+      await land([{ transform: at(b, 1.1), opacity: 1 }, { transform: at(b, 1), offset: .2 }, { transform: at(b, 1), offset: .85, opacity: 1 }, { transform: at(b, 1), opacity: 0 }], 1000);
+    }
+    el.remove();
+  }
+  function showSticker(from, id) {
+    const s = RX.stickers.find((x) => x.id === id), r = seatBox(from);
+    if (!s || !r) return;
+    const el = fxEl(esc(s.text), 'sticker');
+    const p = [r.left + r.width / 2, r.top + 4];
+    el.animate([{ transform: `${at(p, .2)} translate(-50%, -100%)`, opacity: 0 }, { transform: `${at(p, 1.1)} translate(-50%, -100%)`, opacity: 1, offset: .1 },
+      { transform: `${at(p, 1)} translate(-50%, -100%)`, offset: .18 }, { transform: `${at(p, 1)} translate(-50%, -100%)`, opacity: 1, offset: .85 },
+      { transform: `${at([p[0], p[1] - 16], 1)} translate(-50%, -100%)`, opacity: 0 }], { duration: 2000, fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
+  }
+  socket.on('thrown', ({ from, to, item } = {}) => { if (!rxMuted() && room) flyThrow(from, to, item); });
+  socket.on('stickered', ({ from, id } = {}) => { if (!rxMuted() && room) showSticker(from, id); });
   // four-colour deck: a per-player option, remembered in the browser
   const setDeck = (on) => { document.body.classList.toggle('four', on); $('deckBtn').textContent = on ? T('2-colour deck') : T('4-colour deck'); };
   setDeck(store.get('g56deck', '') === '4');
@@ -764,6 +890,8 @@
     $('handsBtn').classList.toggle('hidden', !(g && g.dealt));
     $('concedeBtn').classList.toggle('hidden', !(g && g.phase === 'playing' && room.mySeat !== null && !room.concede));
     $('resetChipsBtn').classList.toggle('hidden', !(g && room.isHost));
+    $('reactBtn').classList.toggle('hidden', !(room.reactions && room.mySeat !== null));
+    if (room.mySeat === null) $('reactPanel').classList.add('hidden');
     $('roomCode').textContent = room.fixed ? T('{0}-player table', room.players) : room.code;
     $('codeChip').classList.toggle('fixed', !!room.fixed);
     // my own auction: the bid panel keeps its room until play starts, so the table does not jump on every turn

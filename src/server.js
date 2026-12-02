@@ -10,6 +10,7 @@ const Bot = require('./bot');
 const NetPlay = require('./netplay');
 const { makeAccounts } = require('./accounts');
 const { personal } = require('./review');
+const { checkReaction } = require('./react');
 const { makeReviewQueue, reviewEnabled } = require('./reviewWorker');
 
 const PORT = Number(process.env.PORT) || 3056;
@@ -331,7 +332,8 @@ function broadcast(room) {
       watchers: watching,
       chat: room.chat.slice(-40),
       game: room.game ? E.getView(room.game, seat >= 0 ? seat : null) : null,
-      review: reviewFor(room, seat)
+      review: reviewFor(room, seat),
+      reactions: true                       // this server takes throws and stickers (the client hides the button otherwise)
     });
   }
   schedule(room);
@@ -734,6 +736,16 @@ io.on('connection', (socket) => {
     room.chat.push({ from: seat >= 0 ? room.seats[seat].name : 'Guest', seat: seat >= 0 ? seat : null, text: t, at: Date.now() });
     broadcast(room);
   });
+
+  // Throwables and stickers: passed straight on to everyone in the room, never stored or replayed.
+  const react = (kind, ev) => (msg) => {
+    const room = getRoom();
+    if (!room) return;
+    const out = checkReaction(room, seatOfToken(room, socket.data.token), kind, msg, Date.now());
+    if (out) io.to(room.code).emit(ev, out);
+  };
+  socket.on('throw', react('throw', 'thrown'));
+  socket.on('sticker', react('sticker', 'stickered'));
 
   socket.on('leave', () => {
     const room = getRoom();

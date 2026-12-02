@@ -735,3 +735,35 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
 .rules .bot-card.net { border-left-color: #B08AE0; background: rgba(176,138,224,.12); }
 .rules .bot-card.human .how { color: #9DBDF0; }
 .rules .bot-card.net .how { color: #CDB3F0; }
+
+/* ---- throwables and stickers: the picker under the top bar, the aim layer, the flying items */
+.chip.react { cursor: pointer; padding: .3em .6em .2em; font-size: 1rem; line-height: 1; }
+.react-panel { position: fixed; right: 8px; z-index: 29; width: min(340px, calc(100vw - 16px)); padding: 10px 12px;
+  background: rgba(8,42,48,.96); border: 1px solid rgba(207,227,226,.25); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.react-panel h4 { margin: 6px 0 4px; font-size: .8rem; font-weight: 400; opacity: .75; }
+.react-panel .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.react-panel button { border: 1px solid rgba(207,227,226,.22); background: rgba(255,255,255,.06); color: var(--ivory);
+  border-radius: 10px; min-width: 40px; height: 40px; padding: 0 8px; font-size: 1.3rem; cursor: pointer; font-family: inherit; }
+.react-panel button.txt { font-size: .95rem; }
+.react-panel button svg { width: 28px; height: 28px; vertical-align: middle; }
+.react-panel button:disabled { opacity: .35; cursor: default; }
+.react-panel .bad button { border-color: rgba(194,57,74,.45); }
+.react-panel .good button { border-color: rgba(200,150,46,.55); }
+.react-panel label { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: .85rem; cursor: pointer; }
+.react-aim { position: fixed; inset: 0; z-index: 28; background: rgba(4,20,24,.35); }
+.react-aim .hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center;
+  background: rgba(8,42,48,.95); border: 1px solid var(--kasavu); border-radius: 999px; padding: 6px 8px 4px 14px; white-space: nowrap; }
+.react-aim .hint button { border: 0; border-radius: 999px; padding: 4px 12px; background: var(--ivory); color: var(--ink); cursor: pointer; font-family: inherit; }
+.react-aim .target { position: absolute; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50%; cursor: pointer;
+  border: 3px dashed var(--kasavu); background: rgba(200,150,46,.18); animation: react-pulse 1s ease-in-out infinite; }
+@keyframes react-pulse { 50% { transform: translate(-50%, -50%) scale(1.12); } }
+.react-fx { position: fixed; left: 0; top: 0; z-index: 27; pointer-events: none; font-size: clamp(30px, 6vw, 46px); line-height: 1;
+  width: 1.4em; height: 1.4em; margin: -.7em 0 0 -.7em; display: grid; place-items: center; will-change: transform; }
+.react-fx svg { width: 100%; height: 100%; }
+.react-fx.sticker { width: auto; height: auto; margin: 0; transform: translate(-50%, -100%); font-size: clamp(22px, 4.6vw, 34px);
+  background: var(--ivory); color: var(--ink); border-radius: 16px; padding: .25em .5em .1em; box-shadow: 0 6px 18px rgba(0,0,0,.4); white-space: nowrap; }
+.react-fx.spark { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; }
+.seat.react-shake { animation: react-shake .5s ease-in-out; }
+@keyframes react-shake { 20%, 60% { translate: -5px 0; } 40%, 80% { translate: 5px 0; } }
+.seat.react-hot { animation: react-hot .9s ease-in-out; }
+@keyframes react-hot { 30%, 70% { box-shadow: 0 0 0 4px #E0301E, 0 0 24px 8px rgba(224,48,30,.7); } }

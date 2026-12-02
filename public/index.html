@@ -103,6 +103,7 @@
       <button id="teamNamesBtn" class="chip pen" title="Rename the teams" aria-label="Rename the teams" data-t="title aria">✎</button>
     </div>
     <button id="watchChip" class="chip watch hidden" title="Watching"></button>
+    <button id="reactBtn" class="chip react hidden" title="Throw or react" aria-label="Throw or react" data-t="title aria">🍅</button>
     <button id="fullBtn" class="chip full hidden" aria-label="Full screen" title="Full screen">⛶</button>
     <button id="railToggle" class="chip icon" aria-label="Show chat and log" data-t="text aria">Chat</button>
   </header>
@@ -181,11 +182,13 @@
 </main>
 
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-card" id="modalBody"></div></div>
+<div id="reactPanel" class="react-panel hidden" role="dialog" aria-label="Throw or react"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <button id="skipBtn" class="chip skip hidden" title="Skip to the result" aria-label="Skip to the result">⏭</button>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/lang.js"></script>
+<script src="/reactions.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

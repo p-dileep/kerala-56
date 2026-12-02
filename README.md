@@ -84,6 +84,8 @@ test/           simulation + socket e2e tests; tune.js = self-play parameter tun
 
 Players are identified by a random token in localStorage, so refreshing the page or switching networks puts you back in your seat.
 
+**Throwables and stickers.** A seated player can throw something at another seat (a rotten egg, tomato, slipper, coconut, green chilli or bucket of water for a bad play; a jasmine garland, ponnada, crown, applause, payasam or fireworks for a good one) or show a sticker over their own seat. Everyone in the room sees it once; nothing is stored. One send per player every 5 seconds (checked on the server, `src/react.js`); the list is `public/reactions.js`; anyone can mute them in the picker.
+
 ## Not yet included
 Thani (playing alone), Kodi/Cot bonuses, the 4- and 8-player versions,
 accounts and persistent stats, and a turn timer for connected players.

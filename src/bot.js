@@ -78,6 +78,16 @@ const DEFAULT_PARAMS = {
   // answering a partner's probe (a new suit after earlier calls): go back to any suit the TEAM called before,
   // not only the prober's first suit (1 = on; user: "J hearts was settled, my J spade asked how other suits are")
   backTeam: 1,
+  // second Jack: a partner showed the Jack of a suit and we hold the other one: call that suit (the bid
+  // shows our Jack) while the bid is below secondJackMax and the team-aware estimate is within
+  // secondJackSlack of the call (0 = off). At 40: 6p +1.70 +/- 0.12 (2000 matches), 8p +2.05 +/- 0.27 (600). Hand #2369: a partner never showed the other Jack of hearts.
+  secondJackMax: 40, secondJackSlack: 2,
+  // show Jacks (user, 2026-12-05): once my team opened, while the bid is below showJacksMax, call each suit
+  // where I hold an unshown Jack at the minimum (the call shows it; partners' Jack suits first) if the
+  // team-aware estimate is within showJacksSlack of the call. When the team has shown or holds
+  // showLevelJacks+ Jacks, lay out NT and the two best suits and jump to the highest level that holds
+  // (40/48/56). 0 = off. Self-play at 40 LOST (6p -2.62 +/- 0.22, 8p -6.0 +/- 0.47 tables/match): keep off.
+  showJacksMax: 0, showJacksSlack: 4, showLevelJacks: 3,
   // going back to the team's suit after a probe: skip the Monte Carlo check when the team holds both Jacks
   // there (mine plus the ones partners showed in the auction); 1 = on. Hand #920: Ponnappan (JS) passed
   // Dileep's 32H probe after both had shown JS; spades made 42, hearts 29 for the bots
@@ -196,6 +206,39 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
   const best = options[0];
 
   const partnerHolds = b.high && E.team(b.high.seat) === E.team(seat);
+  // a suit where I can show an unshown Jack (see showJacksMax)
+  const showJack = () => {
+    if (!P.showJacksMax || E.team(b.opener) !== E.team(seat) || !b.high || b.high.value >= P.showJacksMax || !legal.minBid) return null;
+    const must = inferFacts(view).must;
+    const pj = (s) => must.some((m, i) => i !== seat && E.team(i) === E.team(seat) && m.includes('J' + s));
+    return options.filter((o) => o.suit !== 'NT' && legal.suits.includes(o.suit) && hand.some((c) => c.suit === o.suit && c.rank === 'J') &&
+      !must[seat].includes('J' + o.suit) && o.est >= legal.minBid - P.showJacksSlack)
+      .sort((x, y) => pj(y.suit) - pj(x.suit))[0]?.suit || null;
+  };
+  // the team's Jacks are out in the open (shown, or in my hand): jump to the highest level a layout supports
+  if (P.showJacksMax && P.simDeals && legal.minBid && b.high && b.high.value < 56) {
+    const must = inferFacts(view).must;
+    let jacks = hand.filter((c) => c.rank === 'J').length;
+    must.forEach((m, i) => { if (i !== seat && E.team(i) === E.team(seat)) jacks += m.filter((x) => x[0] === 'J').length; });
+    if (jacks >= P.showLevelJacks) {
+      let pick = null;
+      for (const su of ['NT', ...options.filter((o) => o.suit !== 'NT').slice(0, 2).map((o) => o.suit)]) {
+        if (!legal.suits.includes(su)) continue;
+        const q = simPoints(view, su, P);
+        const L = q === null ? null : simLevel(view, su, P, Math.max(b.high.value, legal.minBid - 1), q);
+        if (L && L >= legal.minBid && (!pick || L > pick.value)) pick = { type: 'bid', value: L, suit: su };
+      }
+      if (pick) return pick;
+    }
+  }
+  // a suit where a partner showed a Jack and we can show the other one (see secondJackMax)
+  const secondJack = () => {
+    if (!P.secondJackMax || !b.high || b.high.value >= P.secondJackMax || !legal.minBid) return null;
+    const must = inferFacts(view).must;
+    return legal.suits.find((s) => s !== 'NT' && hand.some((c) => c.suit === s && c.rank === 'J') &&
+      must.some((m, i) => i !== seat && E.team(i) === E.team(seat) && m.includes('J' + s)) &&
+      !must[seat].includes('J' + s) && teamAware(s) >= legal.minBid - P.secondJackSlack) || null;
+  };
   // Partner holds the bid: only push if our hand clearly adds value.
   if (partnerHolds) {
     const partnerSuit = b.high.suit;
@@ -315,6 +358,8 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
         if (q !== null) level = simLevel(view, partnerSuit, P, b.high.value, q);
       }
       if (level && level >= legal.minBid) return { type: 'bid', value: level, suit: partnerSuit };
+      const sj = secondJack() || showJack();
+      if (sj) return { type: 'bid', value: legal.minBid, suit: sj };
       // Holding the Jack of partner's suit: tell the team by raising one step (the "30 Hearts" form
       // shows the Jack), unless we already showed it or the level is getting high.
       const haveJ = hand.some((c) => c.suit === partnerSuit && c.rank === 'J');
@@ -335,6 +380,8 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
       !b.actions.some((a) => a.type === 'plus' && a.seat === seat && a.suit === legal.plusSuit) &&
       teamAware(legal.plusSuit) >= b.high.value + 1 - P.plusSlack)
     return { type: 'plus', n: 1 };
+  const sj = secondJack() || showJack();
+  if (sj && !partnerHolds) return { type: 'bid', value: legal.minBid, suit: sj };
   // NS convention: opponents hold a suit bid and we are void in it. Tell the partnership only
   // when it is worth the raise: a partner has already named a suit we can support (so the void
   // becomes a cut on their trump), and the NS level stays cheap. Otherwise keep quiet.

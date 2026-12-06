@@ -380,7 +380,10 @@ function autoAct(room, seat) {
   try {
     const view = Bot.botView(g, seat), name = room.seats[seat].name;
     const netCard = NetPlay.NAMES.includes(name) && s.kind === 'bot' && g.phase === 'playing' ? NetPlay.choose(view) : null;
-    const d = netCard ? { kind: 'play', cardId: netCard } : Bot.decide(view, Bot.paramsFor(room.botStyle, name));
+    const P = Bot.paramsFor(room.botStyle, name);
+    // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)
+    if (room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat))) P.ntCount = Bot.NT_COUNT_WITH_HUMAN;
+    const d = netCard ? { kind: 'play', cardId: netCard } : Bot.decide(view, P);
     if (!d) return;
     if (d.kind === 'bid') {
       const n = g.bidding.actions.length;

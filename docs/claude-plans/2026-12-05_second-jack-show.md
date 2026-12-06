@@ -28,3 +28,24 @@ Monte Carlo jump then fires on noisy layouts. Ideas: show only below ~32, or dro
 All-bot replay of logged deals: no auction changed (bots never create the situation from those deals).
 
 Scripts (scratch, not in repo): ab.js (A/B), replay.js, jj.js (human-hand counts). npm test passes.
+
+## 2026-12-06 No-trump trick count and no-trump play
+User: in NT the team can count its tricks; the lead must reach the winner (opener leads first; a low card passes the
+lead to a partner's winners; via the third team mate when the opener is void). If the opponents lead, every suit must be stopped.
+Only for bots with a human team mate. NT card play differs from trump play.
+
+`ntSureTricks(view)`: sure winners per suit from my hand + partners' shown cards (J down until a card the team may not hold),
+played round by round (team mates follow suit, a partner's unshown cards count as no low cards), only where the lead can reach.
+`ntCount`: 1 = bid 40/48/56 NT at 6/7/8 sure tricks; 2 = the same, confirmed by the NT layout check (simLevel).
+Server: a bot gets `ntCount = 2` only when a team mate's seat is human (`NT_COUNT_WITH_HUMAN`); all-bot teams unchanged.
+`ntPlay` (on): bidding side in NT leads low into a suit where a partner holds a shown master; keeps its last low card of such a suit when discarding.
+
+| test | 6p | 8p |
+|---|---|---|
+| ntCount 1 (first version) | -6.04 +/- 0.16 (1500) | -7.74 +/- 0.48 (254) |
+| ntCount 2 (collisions fixed + layout check) | +0.11 +/- 0.07 (1500) | -0.11 +/- 0.17 (400) |
+| ntPlay alone | 0 exactly (1000) | 0 exactly (300) |
+| ntPlay with ntCount 2 vs ntCount 2 | 0.00 +/- 0.02 (1000) | +0.05 +/- 0.05 (300) |
+Diagnosis of v1: 39% of its NT level bids made (winners held by different seats fell on the same trick; 6 tricks != 40 points).
+v2 count alone 61%, with the layout check 7/8 (40-match sample). #2369 replay: Dileep's seat counts 8 sure NT tricks from bid 14.
+Self-play has no humans, so the human-team-mate case is untested; watch made% of NT contracts with humans in the log.

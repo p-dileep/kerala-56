@@ -88,6 +88,16 @@ const DEFAULT_PARAMS = {
   // showLevelJacks+ Jacks, lay out NT and the two best suits and jump to the highest level that holds
   // (40/48/56). 0 = off. Self-play at 40 LOST (6p -2.62 +/- 0.22, 8p -6.0 +/- 0.47 tables/match): keep off.
   showJacksMax: 0, showJacksSlack: 4, showLevelJacks: 3,
+  // No-trump trick count (user, 2026-12-06): from my hand and the cards partners showed, count the team's sure
+  // NT tricks (top cards of a suit held by the team, from the J down, until a card the team may not hold) that
+  // the lead can reach (the opener leads first; a seat with the lead passes it to a winner holder with a low
+  // card in that suit). If the opponents lead first, every suit must be stopped (both top cards ours).
+  // ntTricks40/48/56 sure tricks -> bid that level in NT. 0 = off.
+  ntCount: 0, ntTricks40: 6, ntTricks48: 7, ntTricks56: 8,
+  // no-trump card play for the bidding side (1 = on): with no sure winner of my own, lead low into a suit
+  // where a partner holds the shown master (passes them the lead); when discarding, keep my last low card of
+  // such a suit (the link to that partner)
+  ntPlay: 1,
   // going back to the team's suit after a probe: skip the Monte Carlo check when the team holds both Jacks
   // there (mine plus the ones partners showed in the auction); 1 = on. Hand #920: Ponnappan (JS) passed
   // Dileep's 32H probe after both had shown JS; spades made 42, hearts 29 for the bots
@@ -206,6 +216,18 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
   const best = options[0];
 
   const partnerHolds = b.high && E.team(b.high.seat) === E.team(seat);
+  // No-trump trick count (see ntCount)
+  if (P.ntCount && legal.minBid && legal.suits.includes('NT') && (!b.high || b.high.value < 56)) {
+    const t = ntSureTricks(view);
+    let L = t >= P.ntTricks56 ? 56 : t >= P.ntTricks48 ? 48 : t >= P.ntTricks40 ? 40 : 0;
+    // the count finds the chance; layouts played out (points, not tricks) confirm the level (ntCount 2)
+    if (L && P.ntCount > 1 && P.simDeals) {
+      const q = simPoints(view, 'NT', P);
+      const L2 = q === null ? 0 : simLevel(view, 'NT', P, b.high ? b.high.value : legal.minBid - 1, q) || 0;
+      L = Math.min(L, L2);
+    }
+    if (L && L >= legal.minBid && (!b.high || L > b.high.value)) return { type: 'bid', value: L, suit: 'NT' };
+  }
   // a suit where I can show an unshown Jack (see showJacksMax)
   const showJack = () => {
     if (!P.showJacksMax || E.team(b.opener) !== E.team(seat) || !b.high || b.high.value >= P.showJacksMax || !legal.minBid) return null;
@@ -453,6 +475,54 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
   return { type: 'pass' };
 }
 
+// Sure no-trump tricks for my team from public facts plus my hand (see ntCount). Equal cards: the first played wins.
+function ntSureTricks(view) {
+  const N = view.players || 6, me = view.mySeat, myTeam = E.team(me), ranks = E.ranksFor(N);
+  const facts = inferFacts(view), at = {};
+  const put = (rs, seat) => (at[rs] = at[rs] || []).push(seat);
+  view.hand.forEach((c) => put(c.rank + c.suit, me));
+  facts.must.forEach((m, i) => { if (i !== me && E.team(i) === myTeam) m.forEach((rs) => put(rs, i)); });
+  const win = {};   // suit -> seats holding each sure winner
+  for (const su of E.SUITS) {
+    win[su] = [];
+    for (const r of ranks) {
+      const h = at[r + su] || [];
+      win[su].push(...h.slice(0, 2));
+      if (h.length < 2) break;
+    }
+  }
+  const weLead = E.team(view.bidding.opener) === myTeam;
+  if (!weLead && E.SUITS.some((su) => win[su].length < 2)) return 0;   // an opponent's lead could win a trick
+  // seats that can get the lead; a seat with the lead cashes its winners and passes the lead on with a low card
+  const reach = new Set(weLead ? [view.bidding.opener] : E.SUITS.flatMap((su) => win[su]));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const su of E.SUITS) {
+      if (!win[su].length) continue;
+      // I know my low cards; a partner's low cards are unknown
+      const canLead = win[su].some((x) => reach.has(x)) || (reach.has(me) && view.hand.some((c) => c.suit === su));
+      if (canLead) for (const x of win[su]) if (!reach.has(x)) { reach.add(x); grew = true; }
+    }
+  }
+  // teammates must follow suit, so winners held by different seats can fall on the same trick. Play the suit
+  // round by round: the seat with most winners leads one, the others follow with a low card if they have one
+  // (mine are known; a partner's unshown cards count as none), else they must spend a winner.
+  const suitTricks = (su) => {
+    const w = {}, low = {};
+    for (const x of win[su]) w[x] = (w[x] || 0) + 1;
+    low[me] = view.hand.filter((c) => c.suit === su).length - (w[me] || 0);
+    let t = 0;
+    for (;;) {
+      const seats = Object.keys(w).filter((x) => w[x] > 0);
+      if (!seats.length) return t;
+      const lead = seats.sort((a, c) => w[c] - w[a])[0];
+      w[lead]--; t++;
+      for (const x of Object.keys(w)) if (x !== lead && w[x] > 0) { if (low[x] > 0) low[x]--; else w[x]--; }
+    }
+  };
+  return Math.min(view.handSize || 8, E.SUITS.reduce((t, su) => t + (win[su].some((x) => reach.has(x)) ? suitTricks(su) : 0), 0));
+}
+
 // ---------------------------------------------------------------- team knowledge
 /**
  * What the auction has told everyone about each seat's cards. Only public information:
@@ -683,6 +753,32 @@ function sideNeedsCut(legal, view, T, trump, partners) {
   });
 }
 
+// Suits where a partner still holds a card shown in the auction that is now the master (all higher
+// copies played, in my hand, or shown by a partner).
+function partnerMasterSuits(view) {
+  const N = view.players || 6, me = view.mySeat, ranks = E.ranksFor(N), facts = inferFacts(view);
+  const played = (view.played || []).map((x) => ({ rs: x.card.rank + x.card.suit, seat: x.seat }));
+  const held = {};   // rank+suit -> copies a partner still holds (shown, not yet played by them)
+  for (let p = 0; p < N; p++) {
+    if (p === me || E.team(p) !== E.team(me)) continue;
+    const left = {};
+    facts.must[p].forEach((rs) => (left[rs] = (left[rs] || 0) + 1));
+    played.filter((x) => x.seat === p).forEach((x) => { if (left[x.rs]) left[x.rs]--; });
+    for (const rs in left) if (left[rs] > 0) held[rs] = (held[rs] || 0) + left[rs];
+  }
+  const out = new Set();
+  for (const rs in held) {
+    const su = rs.slice(-1), r = rs.slice(0, -1), i = ranks.indexOf(r);
+    const higherOpen = ranks.slice(0, i).some((h) => {
+      const k = h + su, gone = played.filter((x) => x.rs === k).length +
+        view.hand.filter((c) => c.rank + c.suit === k).length + (held[k] || 0);
+      return gone < 2;
+    });
+    if (!higherOpen) out.add(su);
+  }
+  return out;
+}
+
 function choosePlay(view, P = DEFAULT_PARAMS) {
   const legalIds = new Set(view.legal.cards);
   const legal = view.hand.filter((c) => legalIds.has(c.id));
@@ -736,6 +832,12 @@ function choosePlay(view, P = DEFAULT_PARAMS) {
       if (forCut.length) return lowest(forCut).id;
     }
     if (masters.length && !T) return masters[0].id;
+    // No trump: pass the lead to a partner's master with a low card of that suit
+    if (P.ntPlay && !trump && bidding) {
+      const ps = partnerMasterSuits(view);
+      const link = legal.filter((c) => ps.has(c.suit) && !isMaster(c, view));
+      if (link.length) return lowest(link).id;
+    }
     // Lead a worthless card from the longest side suit (prefer suits no opponent can cut)
     const side = legal.filter((c) => c.suit !== trump);
     const pool = side.length ? side : legal;
@@ -814,6 +916,13 @@ function choosePlay(view, P = DEFAULT_PARAMS) {
       if (!partnerWinning || !isMaster(cut, view) || trickPts >= P.cutOverPartnerMasterPts || last) return cut.id;
     }
   }
+  // No trump: when discarding, keep my last low card of a suit where a partner holds the master
+  if (P.ntPlay && !trump && bidding) {
+    const ps = partnerMasterSuits(view);
+    const isLink = (c) => ps.has(c.suit) && !isMaster(c, view) && view.hand.filter((x) => x.suit === c.suit).length === 1;
+    const keep = pool.filter((c) => !isLink(c));
+    if (keep.length) return (partnerSafe ? highestPoints(spare(keep)) : lowest(keep)).id;
+  }
   return (partnerSafe ? highestPoints(spare(pool)) : lowest(pool)).id;
 }
 
@@ -844,4 +953,6 @@ function botView(state, seat) {
 }
 
 const estimate = estimateFor;
-module.exports = { decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };
+// ntCount used for a bot whose team has a human (server.js); 2 = count + layout check
+const NT_COUNT_WITH_HUMAN = 2;
+module.exports = { NT_COUNT_WITH_HUMAN, ntSureTricks, decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };

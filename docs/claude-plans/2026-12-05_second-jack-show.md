@@ -49,3 +49,19 @@ Server: a bot gets `ntCount = 2` only when a team mate's seat is human (`NT_COUN
 Diagnosis of v1: 39% of its NT level bids made (winners held by different seats fell on the same trick; 6 tricks != 40 points).
 v2 count alone 61%, with the layout check 7/8 (40-match sample). #2369 replay: Dileep's seat counts 8 sure NT tricks from bid 14.
 Self-play has no humans, so the human-team-mate case is untested; watch made% of NT contracts with humans in the log.
+
+## 2026-12-07 No-trump card play plans (tried, removed)
+User (hand #2382): Eisenhower led J♣ from J 9 K ♣ while Dileep had shown the other J♣; Keaton held the other 9♣, so only
+2 club tricks were sure. Leading low (Dileep's J wins, returns low, then J and 9) makes 3 sure club tricks: 8 sure tricks
+in all. The 56 made only because Keaton's 9♣ and both 9♠ fell early.
+Tests on NT hands only: logged NT hands (52, all-bot play from the real auction, on vs off) and paired self-play (each NT
+hand played twice from the same position).
+- Rules (`ntPlan`): (A) unblock: lead low in a suit where a partner holds a shown master and I hold a top card;
+  (B) return the suit to a partner who led it. Logged: A+B -23 chips (made 36 -> 33), A -22, B 0; with "partner takes a
+  low lead" -34. Self-play A+B: -0.30 +/- 0.03 chips per NT hand (2365 hands), 8p -0.13 +/- 0.04. They fix one suit
+  and break the team's entries elsewhere (#1780 56 -> 40, #518 41 -> 33).
+- Solver (`ntSolve`): from trick 3, 12 layouts of the unseen cards (auction facts + voids shown in play), each solved
+  exactly (src/review.js bestCards), card that makes the contract in most layouts (points as tie-break). Logged +2
+  chips (36 -> 36); self-play -0.00 +/- 0.04 chips per NT hand (1108 hands, made 981 -> 982). Average points as the
+  goal was worse (-5 to -8). Trick 1 costs ~10 s per layout, trick 3 ~1.7 s per card.
+Bots already make 89% of their NT contracts in self-play; nothing left to gain here. Both removed (not in the code).

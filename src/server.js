@@ -382,7 +382,10 @@ function autoAct(room, seat) {
     const netCard = NetPlay.NAMES.includes(name) && s.kind === 'bot' && g.phase === 'playing' ? NetPlay.choose(view) : null;
     const P = Bot.paramsFor(room.botStyle, name);
     // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)
-    if (room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat))) P.ntCount = Bot.NT_COUNT_WITH_HUMAN;
+    if (room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat))) {
+      P.ntCount = Bot.NT_COUNT_WITH_HUMAN;
+      if (Bot.LEVEL_SEARCH_BOTS.has(name) && s.kind === 'bot') { P.levelSearch = 1; P.plus2Len = 1; P.askAnswer = 1; }
+    }
     const d = netCard ? { kind: 'play', cardId: netCard } : Bot.decide(view, P);
     if (!d) return;
     if (d.kind === 'bid') {

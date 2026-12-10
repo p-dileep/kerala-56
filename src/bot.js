@@ -94,6 +94,19 @@ const DEFAULT_PARAMS = {
   // card in that suit). If the opponents lead first, every suit must be stopped (both top cards ours).
   // ntTricks40/48/56 sure tricks -> bid that level in NT. 0 = off.
   ntCount: 0, ntTricks40: 6, ntTricks48: 7, ntTricks56: 8,
+  // level search (user, 2026-12-10): where the bot would pass (never in place of an informative call: more Jacks may
+  // come in the next rounds), once a team mate has called, lay out NT and every suit and bid the highest level
+  // (40/48/56) that holds up in the layouts, whatever suit the team called so far. Only when my team opened (user).
+  // levelSearch, plus2Len and askAnswer all apply only when my team opened (0 = off). server.js turns it
+  // on for LEVEL_SEARCH_BOTS when a team mate is human.
+  levelSearch: 0,
+  // Plus 2 after a team mate's Jack call in that suit means at least 3 cards there (the 9 needs a low card to go
+  // with the team mate's Jack; user, 2026-12-10): the layouts give that seat 3+ cards of the suit (0 = off)
+  plus2Len: 0,
+  // answer a partner's probe (user, 2026-12-10): a partner who has shown Jacks in two other suits calls a new suit
+  // without its Jack, asking "Jack or cut?": hold that Jack -> bid the suit (shows it); void -> NS in it; neither and I
+  // am the prober's last team mate to speak -> back to the team's best suit (estimate within askSlack), else NT (0 = off)
+  askAnswer: 0, askSlack: 2,
   // no-trump card play for the bidding side (1 = on): with no sure winner of my own, lead low into a suit
   // where a partner holds the shown master (passes them the lead); when discarding, keep my last low card of
   // such a suit (the link to that partner)
@@ -200,6 +213,22 @@ function auctionRead(view, suit, P) {
   return out;
 }
 
+// Level search (see levelSearch): the highest 40/48/56 in any suit or NT that the layouts support, or null.
+// Used only where the bot would otherwise pass, so the auction's normal calls (Jacks, Plus) still come out first.
+function levelSearchBid(view, P) {
+  const legal = view.legal.bid, b = view.bidding, seat = view.mySeat;
+  if (!P.simDeals || !legal.minBid || !b.high || b.high.value >= 56 || E.team(b.opener) !== E.team(seat)) return null;   // our team opened
+  if (!b.actions.some((a) => a.seat !== seat && E.team(a.seat) === E.team(seat) && (a.type === 'bid' || a.type === 'plus' || a.type === 'ns'))) return null;
+  let pick = null;
+  for (const su of legal.suits) {
+    const q = simPoints(view, su, P);
+    if (q === null) continue;
+    const L = simLevel(view, su, P, Math.max(b.high.value, legal.minBid - 1), q);
+    if (L && L >= legal.minBid && (!pick || L > pick.value || (L === pick.value && q > pick.q))) pick = { value: L, suit: su, q };
+  }
+  return pick && { type: 'bid', value: pick.value, suit: pick.suit };
+}
+
 function chooseBid(view, P = DEFAULT_PARAMS) {
   const legal = view.legal.bid;
   const hand = view.hand;
@@ -216,6 +245,27 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
   const best = options[0];
 
   const partnerHolds = b.high && E.team(b.high.seat) === E.team(seat);
+  // Answer a partner's "Jack or cut?" probe (see askAnswer)
+  if (P.askAnswer && E.team(b.opener) === E.team(seat) && b.high && b.high.seat !== seat && E.team(b.high.seat) === E.team(seat) && b.high.suit !== 'NT' && !b.high.hasJack) {
+    const X = b.high.suit, p = b.high.seat;
+    const jackSuits = new Set(inferFacts(view).must[p].filter((rs) => rs[0] === 'J' && rs.slice(-1) !== X).map((rs) => rs.slice(-1)));
+    const probeIdx = b.actions.map((a) => a.seat === p && a.type === 'bid' && a.suit === X).lastIndexOf(true);
+    if (jackSuits.size >= 2 && probeIdx >= 0 && !b.actions.slice(probeIdx + 1).some((a) => a.seat === seat)) {
+      if (hand.some((c) => c.suit === X && c.rank === 'J') && legal.minBid && legal.suits.includes(X)) return { type: 'bid', value: legal.minBid, suit: X };
+      const cut = legal.ns.find((o) => o.suit === X);
+      if (cut && !hand.some((c) => c.suit === X)) return { type: 'ns', value: cut.value };
+      // neither: the last team mate to speak before the prober must not leave the probe suit as trump. Go back to the
+      // team's strongest suit (the prober's Jack suits or mine), or call no trump ("you choose") when none stands out
+      let lastMate = true;
+      for (let q = E.nextSeat(seat, N); q !== p; q = E.nextSeat(q, N)) if (E.team(q) === E.team(seat)) lastMate = false;
+      if (lastMate && legal.minBid) {
+        const back = options.filter((o) => o.suit !== 'NT' && o.suit !== X && legal.suits.includes(o.suit) &&
+          (jackSuits.has(o.suit) || hand.filter((c) => c.suit === o.suit).length >= 3)).sort((a, c) => c.est - a.est)[0];
+        if (back && back.est >= legal.minBid - P.askSlack) return { type: 'bid', value: legal.minBid, suit: back.suit };
+        if (legal.suits.includes('NT')) return { type: 'bid', value: legal.minBid, suit: 'NT' };
+      }
+    }
+  }
   // No-trump trick count (see ntCount)
   if (P.ntCount && legal.minBid && legal.suits.includes('NT') && (!b.high || b.high.value < 56)) {
     const t = ntSureTricks(view);
@@ -555,6 +605,18 @@ function inferFacts(view) {
  * Deal the cards I cannot see to the other seats at random, honouring the facts where possible.
  * A shown card that is not available (a false or mistaken call) is skipped. Returns hands[] (mine included).
  */
+// seat -> { suit: 3 } for each Plus 2 made after a team mate's Jack call in that suit (see plus2Len)
+function plus2Lengths(view) {
+  const acts = view.bidding.actions, out = {};
+  acts.forEach((a, i) => {
+    if (a.type !== 'plus' || a.n !== 2 || !a.suit || a.seat === view.mySeat) return;
+    const mateJack = acts.slice(0, i).some((b) => b.seat !== a.seat && E.team(b.seat) === E.team(a.seat) && b.suit === a.suit &&
+      ((b.type === 'bid' && b.hasJack) || b.type === 'plus'));
+    if (mateJack) (out[a.seat] = out[a.seat] || {})[a.suit] = 3;
+  });
+  return out;
+}
+
 function dealUnseen(view, facts, rng) {
   const N = view.players || 6, me = view.mySeat;
   const seen = new Set([...view.hand.map((c) => c.id), ...(view.playedIds || [])]);
@@ -569,6 +631,16 @@ function dealUnseen(view, facts, rng) {
       const i = pool.findIndex((c) => c.rank + c.suit === rs);
       if (i < 0 || room[s] <= 0) continue;
       hands[s].push(pool.splice(i, 1)[0]); room[s]--;
+    }
+  }
+  // minimum lengths (plus2Len): top up those seats with cards of the suit from the pool
+  for (const [st, m] of Object.entries(facts.minLen || {})) {
+    for (const [su, n] of Object.entries(m)) {
+      while (hands[st].filter((c) => c.suit === su).length < n && room[st] > 0) {
+        const i = pool.findIndex((c) => c.suit === su);
+        if (i < 0) break;
+        hands[st].push(pool.splice(i, 1)[0]); room[st]--;
+      }
     }
   }
   for (const c of pool) {
@@ -619,6 +691,7 @@ function simRun(view, suit, P, rng = Math.random, declSeat = view.mySeat) {
   if (P.simNet) { const r = P.simNet(view, suit, declSeat); if (r) return r; }
   const N = view.players || 6, me = E.team(view.mySeat), hs = view.handSize || 8;
   const facts = inferFacts(view);
+  if (P.plus2Len && E.team(view.bidding.opener) === E.team(view.mySeat)) facts.minLen = plus2Lengths(view);
   const results = [];
   const playP = { ...DEFAULT_PARAMS, useTracking: 0 };
   for (let d = 0; d < deals; d++) {
@@ -938,7 +1011,11 @@ function chooseSelfRaise(view, P) {
 }
 
 function decide(view, P = DEFAULT_PARAMS) {
-  if (view.phase === 'bidding') return { kind: 'bid', action: chooseBid(view, P) };
+  if (view.phase === 'bidding') {
+    const a = chooseBid(view, P);
+    if (P.levelSearch && a.type === 'pass') { const up = levelSearchBid(view, P); if (up) return { kind: 'bid', action: up }; }
+    return { kind: 'bid', action: a };
+  }
   if (view.phase === 'selfraise') return { kind: 'bid', action: chooseSelfRaise(view, P) };
   if (view.phase === 'playing') return { kind: 'play', cardId: choosePlay(view, P) };
   return null;
@@ -955,4 +1032,6 @@ function botView(state, seat) {
 const estimate = estimateFor;
 // ntCount used for a bot whose team has a human (server.js); 2 = count + layout check
 const NT_COUNT_WITH_HUMAN = 2;
-module.exports = { NT_COUNT_WITH_HUMAN, ntSureTricks, decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };
+// bots that search every suit and NT for 40/48/56 when a team mate is human (user, 2026-12-10)
+const LEVEL_SEARCH_BOTS = new Set(['Jalaja', 'Keaton']);
+module.exports = { LEVEL_SEARCH_BOTS, NT_COUNT_WITH_HUMAN, ntSureTricks, decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };

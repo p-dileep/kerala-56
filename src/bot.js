@@ -107,6 +107,15 @@ const DEFAULT_PARAMS = {
   // without its Jack, asking "Jack or cut?": hold that Jack -> bid the suit (shows it); void -> NS in it; neither and I
   // am the prober's last team mate to speak -> back to the team's best suit (estimate within askSlack), else NT (0 = off)
   askAnswer: 0, askSlack: 2,
+  // show the opponents' Jack (user, 2026-12-10): where I would pass, my team opened, a team mate has shown Jacks in
+  // 2+ suits or bid NT, and I hold the other Jack of a suit an opponent showed a Jack in: bid that suit at the
+  // minimum (up to oppJackMax) so the team knows that suit is stopped for NT (0 = off)
+  oppJackShow: 0, oppJackMax: 40,
+  // no-trump entry planner (user, 2026-12-10): on my lead in our NT contract, lay out ntPlanDeals deals (auction
+  // facts + voids shown in play) and for each lead card search the longest run of tricks the team keeps by cashing
+  // masters and passing the lead (a low card) to the team mate who holds the next master; lead the card with the
+  // most points kept on average (0 = off)
+  ntPlanDeals: 0, ntPlanNodes: 4000, ntPlanFollow: 0,
   // no-trump card play for the bidding side (1 = on): with no sure winner of my own, lead low into a suit
   // where a partner holds the shown master (passes them the lead); when discarding, keep my last low card of
   // such a suit (the link to that partner)
@@ -227,6 +236,41 @@ function levelSearchBid(view, P) {
     if (L && L >= legal.minBid && (!pick || L > pick.value || (L === pick.value && q > pick.q))) pick = { value: L, suit: su, q };
   }
   return pick && { type: 'bid', value: pick.value, suit: pick.suit };
+}
+
+// A team mate led a suit in which I showed a Jack in the auction (trump or no trump): that lead is meant for my
+// Jack. Play it when it still wins the trick (no opponent Jack of that suit already on it, no trump cut yet).
+// Used on top of the neural card play for LEVEL_SEARCH_BOTS (server.js); returns a card id or null.
+function partnerJackLead(view) {
+  const cards = view.trick && view.trick.cards;
+  if (!cards || !cards.length || view.phase !== 'playing') return null;
+  const seat = view.mySeat, lead = cards[0], X = lead.card.suit;
+  if (lead.seat === seat || E.team(lead.seat) !== E.team(seat)) return null;
+  const trump = view.contract.suit === 'NT' ? null : view.contract.suit;
+  if (trump && X !== trump && cards.some((c) => c.card.suit === trump)) return null;
+  if (cards.some((c) => c.card.suit === X && c.card.rank === 'J')) return null;
+  if (!inferFacts(view).must[seat].includes('J' + X)) return null;
+  const jack = view.hand.find((c) => c.suit === X && c.rank === 'J' && view.legal.cards.includes(c.id));
+  return jack ? jack.id : null;
+}
+
+// see oppJackShow; returns a bid or null
+function oppJackBid(view, P) {
+  const legal = view.legal.bid, b = view.bidding, seat = view.mySeat, me = E.team(seat);
+  if (!legal.minBid || legal.minBid > P.oppJackMax || E.team(b.opener) !== me) return null;
+  if (b.high && b.high.suit === 'NT' && E.team(b.high.seat) === me) return null;   // a team mate already chose NT
+  const facts = inferFacts(view);
+  const mateLead = b.actions.some((a) => a.seat !== seat && E.team(a.seat) === me && a.type === 'bid' && a.suit === 'NT') ||
+    b.actions.some((a, i) => a.seat !== seat && E.team(a.seat) === me &&
+      new Set(facts.must[a.seat].filter((rs) => rs[0] === 'J').map((rs) => rs.slice(-1))).size >= 2);
+  if (!mateLead) return null;
+  for (const su of legal.suits) {
+    if (su === 'NT' || !view.hand.some((c) => c.suit === su && c.rank === 'J')) continue;
+    if (b.actions.some((a) => a.seat === seat && a.suit === su)) continue;
+    if (b.actions.some((a) => E.team(a.seat) !== me && a.suit === su && ((a.type === 'bid' && a.hasJack) || a.type === 'plus')))
+      return { type: 'bid', value: legal.minBid, suit: su };
+  }
+  return null;
 }
 
 function chooseBid(view, P = DEFAULT_PARAMS) {
@@ -852,6 +896,102 @@ function partnerMasterSuits(view) {
   return out;
 }
 
+// ---- no-trump entry planner (see ntPlanDeals)
+// One trick on known hands: leader plays `id`; opponents try to win (highest card that wins, else lowest), team mates
+// let a team winner stand (lowest) or try to win. Returns { winner, pts, hands } (new hands, cards removed).
+function planTrick(hands, leader, id, team, N, start = []) {
+  const out = hands.map((h) => h.slice()), cards = start.slice();
+  let seat = start.length ? (start[start.length - 1].seat + 1) % N : leader;
+  for (let k = start.length; k < N; k++, seat = (seat + 1) % N) {
+    const h = out[seat];
+    let c;
+    if (k === start.length) c = h.find((x) => x.id === id);
+    else {
+      const led = cards[0].card.suit, follow = h.filter((x) => x.suit === led), pool = follow.length ? follow : h;
+      const w = cards[E.winningIndex(cards, null)];
+      const wins = pool.filter((x) => x.suit === led && pow(x) > pow(w.card));
+      const ours = E.team(w.seat) === E.team(seat);
+      if (!ours && wins.length) c = wins.sort((a, b) => pow(b) - pow(a))[0];
+      else if (ours) c = (follow.length ? follow : pool).slice().sort((a, b) => pow(a) - pow(b) || pts(a) - pts(b))[0];
+      else c = pool.slice().sort((a, b) => pow(a) - pow(b) || pts(a) - pts(b))[0];
+    }
+    if (!c) return null;
+    h.splice(h.indexOf(c), 1);
+    cards.push({ seat, card: c });
+  }
+  const winner = cards[E.winningIndex(cards, null)].seat;
+  return { winner, pts: cards.reduce((a, x) => a + pts(x.card), 0), hands: out, team: E.team(winner) === team };
+}
+// Most points the team can take in a row from this position (lead held by `leader`), searching every lead card.
+function planChain(hands, leader, team, N, budget) {
+  if (!hands[leader].length || budget.n <= 0) return 0;
+  let best = 0;
+  const tried = new Set();
+  for (const c of hands[leader]) {
+    if (tried.has(c.rank + c.suit)) continue;
+    tried.add(c.rank + c.suit);
+    if (--budget.n <= 0) break;
+    const t = planTrick(hands, leader, c.id, team, N);
+    if (!t || !t.team) continue;
+    best = Math.max(best, t.pts + planChain(t.hands, t.winner, team, N, budget));
+  }
+  return best;
+}
+function ntPlanLead(view, P, rng = Math.random) {
+  const N = view.players || 6, seat = view.mySeat, team = E.team(seat);
+  const legal = view.hand.filter((c) => view.legal.cards.includes(c.id));
+  if (legal.length < 2) return null;
+  const facts = inferFacts(view);
+  // voids shown in play: a seat that did not follow the led suit
+  const tricks = {};
+  for (const x of view.played || []) (tricks[x.trick] = tricks[x.trick] || []).push(x);
+  for (const t of Object.values(tricks)) for (const x of t.slice(1)) if (x.card.suit !== t[0].card.suit) facts.voids[x.seat].add(t[0].card.suit);
+  const kinds = [...new Map(legal.map((c) => [c.rank + c.suit, c])).values()];
+  const score = new Map(kinds.map((c) => [c.id, 0]));
+  let n = 0;
+  for (let d = 0; d < P.ntPlanDeals; d++) {
+    const hands = dealUnseen(view, facts, rng);
+    if (!hands) continue;
+    n++;
+    for (const c of kinds) {
+      const t = planTrick(hands, seat, c.id, team, N);
+      const v = !t ? 0 : t.team ? t.pts + planChain(t.hands, t.winner, team, N, { n: P.ntPlanNodes }) : 0;
+      score.set(c.id, score.get(c.id) + v);
+    }
+  }
+  if (!n) return null;
+  const best = [...score.entries()].sort((a, b) => b[1] - a[1]);
+  return best[0][1] > 0 ? best[0][0] : null;
+}
+// Following in our NT contract: try each legal card, finish the trick on the layouts, then the team's chain.
+function ntPlanFollow(view, P, rng = Math.random) {
+  const N = view.players || 6, seat = view.mySeat, team = E.team(seat);
+  const legal = view.hand.filter((c) => view.legal.cards.includes(c.id));
+  if (legal.length < 2) return null;
+  const facts = inferFacts(view);
+  const tricks = {};
+  for (const x of view.played || []) (tricks[x.trick] = tricks[x.trick] || []).push(x);
+  for (const t of Object.values(tricks)) for (const x of t.slice(1)) if (x.card.suit !== t[0].card.suit) facts.voids[x.seat].add(t[0].card.suit);
+  const start = view.trick.cards.map((x) => ({ seat: x.seat, card: x.card }));
+  const kinds = [...new Map(legal.map((c) => [c.rank + c.suit, c])).values()];
+  const score = new Map(kinds.map((c) => [c.id, 0]));
+  let n = 0;
+  for (let d = 0; d < P.ntPlanDeals; d++) {
+    const hands = dealUnseen(view, facts, rng);
+    if (!hands) continue;
+    n++;
+    for (const c of kinds) {
+      const t = planTrick(hands, null, c.id, team, N, start);
+      const v = !t ? 0 : t.team ? t.pts + planChain(t.hands, t.winner, team, N, { n: P.ntPlanNodes }) : 0;
+      score.set(c.id, score.get(c.id) + v);
+    }
+  }
+  if (!n) return null;
+  const best = [...score.entries()].sort((a, b) => b[1] - a[1]);
+  if (best[0][1] <= 0 || best[0][1] === best[best.length - 1][1]) return null;   // no difference: leave it to the rules
+  return best[0][0];
+}
+
 function choosePlay(view, P = DEFAULT_PARAMS) {
   const legalIds = new Set(view.legal.cards);
   const legal = view.hand.filter((c) => legalIds.has(c.id));
@@ -872,6 +1012,7 @@ function choosePlay(view, P = DEFAULT_PARAMS) {
     opps.some((o) => T.voids[o].has(suit) && !T.voids[o].has(trump));
 
   // ---- leading
+  if (P.ntPlanDeals && !trump && bidding) { const pl = cards.length ? (P.ntPlanFollow ? ntPlanFollow(view, P) : null) : ntPlanLead(view, P); if (pl) return pl; }
   if (cards.length === 0) {
     const trumps = legal.filter((c) => c.suit === trump);
     // keep the partners' trumps for cutting when a further draw would not make my side cards good
@@ -1014,6 +1155,7 @@ function decide(view, P = DEFAULT_PARAMS) {
   if (view.phase === 'bidding') {
     const a = chooseBid(view, P);
     if (P.levelSearch && a.type === 'pass') { const up = levelSearchBid(view, P); if (up) return { kind: 'bid', action: up }; }
+    if (P.oppJackShow && a.type === 'pass') { const oj = oppJackBid(view, P); if (oj) return { kind: 'bid', action: oj }; }
     return { kind: 'bid', action: a };
   }
   if (view.phase === 'selfraise') return { kind: 'bid', action: chooseSelfRaise(view, P) };
@@ -1034,4 +1176,5 @@ const estimate = estimateFor;
 const NT_COUNT_WITH_HUMAN = 2;
 // bots that search every suit and NT for 40/48/56 when a team mate is human (user, 2026-12-10)
 const LEVEL_SEARCH_BOTS = new Set(['Jalaja', 'Keaton']);
-module.exports = { LEVEL_SEARCH_BOTS, NT_COUNT_WITH_HUMAN, ntSureTricks, decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };
+const NT_PLAN = { ntPlanDeals: 0, ntPlanNodes: 2000 };   // planner off: level in self-play (2026-12-10)
+module.exports = { NT_PLAN, ntPlanLead, ntPlanFollow, partnerJackLead, LEVEL_SEARCH_BOTS, NT_COUNT_WITH_HUMAN, ntSureTricks, decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };

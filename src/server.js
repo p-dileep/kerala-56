@@ -379,12 +379,17 @@ function autoAct(room, seat) {
   if (s.kind === 'human') glog(room, `bot takes over for ${s.name} seat ${seat} after ${Math.round((Date.now() - (room.awaySince[seat] || Date.now())) / 1000)}s away (${g.phase})`);
   try {
     const view = Bot.botView(g, seat), name = room.seats[seat].name;
-    const netCard = NetPlay.NAMES.includes(name) && s.kind === 'bot' && g.phase === 'playing' ? NetPlay.choose(view) : null;
+    // no-trump entry planner on this bot's own leads in its team's NT contract (LEVEL_SEARCH_BOTS with a human mate)
+    const humanMate = room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat));
+    const ntLead = (v) => humanMate && v.contract && v.contract.suit === 'NT' && v.contract.team === E.team(seat) &&
+      !v.trick.cards.length ? Bot.ntPlanLead(v, Bot.NT_PLAN) : null;
+    const netCard = NetPlay.NAMES.includes(name) && s.kind === 'bot' && g.phase === 'playing'
+      ? (Bot.LEVEL_SEARCH_BOTS.has(name) && (Bot.partnerJackLead(view) || ntLead(view))) || NetPlay.choose(view) : null;
     const P = Bot.paramsFor(room.botStyle, name);
     // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)
     if (room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat))) {
       P.ntCount = Bot.NT_COUNT_WITH_HUMAN;
-      if (Bot.LEVEL_SEARCH_BOTS.has(name) && s.kind === 'bot') { P.levelSearch = 1; P.plus2Len = 1; P.askAnswer = 1; }
+      if (Bot.LEVEL_SEARCH_BOTS.has(name) && s.kind === 'bot') { P.levelSearch = 1; P.plus2Len = 1; P.askAnswer = 1; P.oppJackShow = 1; }
     }
     const d = netCard ? { kind: 'play', cardId: netCard } : Bot.decide(view, P);
     if (!d) return;

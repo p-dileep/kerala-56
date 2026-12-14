@@ -271,7 +271,21 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 @media (max-width: 480px) { .wordmark { flex-wrap: wrap; } .big-btn { border-radius: 22px; } }
 .field .req { font-style: normal; font-size: .75rem; opacity: .7; margin-left: 4px; }
 /* registered players: lobby record card, sign-in form, tick beside the seat name */
-.lobby-top { display: flex; justify-content: flex-end; margin-bottom: -8px; }
+.lobby-top { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: -8px; }
+/* leaderboard (#leaderboard, inside the account screen) */
+.board-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.board-me { margin: 0; font-weight: 700; color: var(--ivory); }
+.board-sub { margin: 10px 0 0; font-size: 1.15rem; color: var(--ivory); }
+.board { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.board th, .board td { padding: 9px 8px 7px; text-align: right; border-bottom: 1px solid rgba(207,227,226,.18); }
+.board th { font-size: .8rem; font-weight: 700; color: var(--pai); }
+.board td { color: var(--ivory); }
+.board .nm { text-align: left; width: 100%; word-break: break-word; }
+.board .rk { text-align: left; color: var(--pai); min-width: 2.2em; }
+.board td.rt { font-weight: 700; color: var(--kasavu); }
+.board tr.me td { background: rgba(200,150,46,.16); }
+.board tr.me td.nm { font-weight: 700; }
+@media (max-width: 480px) { .board th, .board td { padding: 9px 4px 7px; } .board th { font-size: .7rem; } .board .rk { min-width: 1.6em; } }
 .acct-btn { border-radius: 999px; }
 .acct-btn.in { border-color: var(--kasavu); color: var(--ivory); }
 .acct-btn.in b { color: var(--kasavu); }

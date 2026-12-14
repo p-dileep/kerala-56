@@ -523,6 +523,14 @@ io.on('connection', (socket) => {
       fail('Notes are not available right now.');
     } finally { clearTimeout(t); }
   });
+  // Leaderboard (lobby): every registered player with a rated hand; one request a second per socket.
+  socket.on('leaderboard', async () => {
+    const now = Date.now();
+    if (now - (socket.data.boardAt || 0) < 1000) return;
+    socket.data.boardAt = now;
+    socket.emit('leaderboard', await accounts.board().catch(() => null));
+  });
+
   socket.on('logout', () => {
     if (socket.data.room) return fail('Leave the table first.');
     socket.data.pid = null;

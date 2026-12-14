@@ -18,6 +18,9 @@ function handDelta(hands, own, opp, won, value) {
   return (hands < NEW_HANDS ? STEP_NEW : STEP) * (value >= BIG_BID ? 2 : 1) * ((won ? 1 : 0) - expect);
 }
 const LOCK_FAILS = 5, LOCK_MS = 15 * 60 * 1000;
+// Leaderboard: a rating is provisional (shown with a "?", not ranked) until NEW_HANDS rated hands;
+// "active" = seen in the last ACTIVE_DAYS days. At most BOARD_MAX rows per list.
+const ACTIVE_DAYS = 30, BOARD_MAX = 200, BOARD_REREAD_MS = 60 * 1000;
 
 const nameKey = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -102,7 +105,7 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
   const loaded = load();
 
   const sign = (rec) => `${rec.id}.${crypto.createHmac('sha256', hmacKey).update(`${rec.id}.${rec.pin_hash}`).digest('base64url').slice(0, 32)}`;
-  const publicView = (rec) => ({ id: rec.id, name: rec.name, ...Object.fromEntries(STATS.map((s) => [s, s === 'rating' ? Math.round(rec[s]) : rec[s]])) });
+  const publicView = (rec) => ({ id: rec.id, name: rec.name, ...Object.fromEntries(STATS.map((s) => [s, s === 'rating' ? Math.round(rec[s]) : rec[s]])), provisional: rec.hands < NEW_HANDS });
 
   function checkName(name) {
     const n = String(name || '').replace(/[<>]/g, '').trim().replace(/\s+/g, ' ');
@@ -196,12 +199,31 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
     return changed;
   }
 
+  // Leaderboard: { ranked, fresh }, each sorted by rating. ranked = NEW_HANDS hands or more; fresh = fewer
+  // (provisional, not ranked). Players with no rated hand are left out. With a shared store the records
+  // are re-read first (at most once a minute), since the other server may have rated hands since.
+  let boardReadAt = 0;
+  async function board(now = Date.now()) {
+    if (remote && ready && now - boardReadAt > BOARD_REREAD_MS) {
+      boardReadAt = now;
+      await remote.all().then((rows) => rows.forEach(keep)).catch(() => {});
+    }
+    const row = (rec) => ({ id: rec.id, name: rec.name, rating: Math.round(rec.rating), hands: rec.hands, hands_won: rec.hands_won,
+      active: !!rec.last_seen && now - Date.parse(rec.last_seen) < ACTIVE_DAYS * 24 * 3600 * 1000 });
+    const played = [...byId.values()].filter((rec) => rec.hands > 0).sort((a, b) => b.rating - a.rating || b.hands - a.hands || a.id - b.id);
+    return {
+      ranked: played.filter((rec) => rec.hands >= NEW_HANDS).slice(0, BOARD_MAX).map(row),
+      fresh: played.filter((rec) => rec.hands < NEW_HANDS).slice(0, BOARD_MAX).map(row),
+      minHands: NEW_HANDS, activeDays: ACTIVE_DAYS
+    };
+  }
+
   return {
-    loaded, register, login, resume, refresh, recordHand, checkName,
+    loaded, register, login, resume, refresh, recordHand, checkName, board,
     ready: () => ready,
     isHeld: (name) => byKey.has(nameKey(name)) || heldKeys.has(nameKey(name)),
     get: (id) => (byId.has(id) ? publicView(byId.get(id)) : null)
   };
 }
 
-module.exports = { makeAccounts, nameKey, handDelta, BASE };
+module.exports = { makeAccounts, nameKey, handDelta, BASE, NEW_HANDS };

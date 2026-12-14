@@ -107,15 +107,18 @@
   // Registered players (name + PIN): the record follows them to any device; the name field then holds the account name.
   // Top of the lobby: "Sign in" (guest) or "✓ name · rating"; both open the account page (#account), a screen of its own.
   let account = null;
+  let acctView = 'account';   // what the #account screen shows: the account page or the leaderboard
+  // a rating as shown: "1042?" while it is provisional (fewer than 30 rated hands; src/accounts.js NEW_HANDS)
+  const ratingText = (a) => `${a.rating}${a.provisional ? '?' : ''}`;
   function renderAccount() {
     const inp = $('nameInput');
     inp.readOnly = !!account;
     if (account) inp.value = account.name;
     else if (inp.value === inp.dataset.acct) inp.value = store.get('g56name', '');
     inp.dataset.acct = account ? account.name : '';
-    $('acctBtn').innerHTML = account ? `✓ ${esc(account.name)} · <b>${account.rating}</b>` : T('Sign in');
+    $('acctBtn').innerHTML = account ? `✓ ${esc(account.name)} · <b>${ratingText(account)}</b>` : T('Sign in');
     $('acctBtn').classList.toggle('in', !!account);
-    if (!$('account').classList.contains('hidden')) renderAccountPage();
+    if (!$('account').classList.contains('hidden')) (acctView === 'board' ? renderBoard : renderAccountPage)();
   }
   // the account page's "How the rating works" (src/accounts.js handDelta: BASE 1000, step 24 then 12, weight 2 from 40)
   const RATING_HOW = [
@@ -125,6 +128,7 @@
     'Two equal teams: in your first 30 hands the winners gain 12 points and the losers lose 12; after that 6. Bids of 40 and up count double. Doubles and redoubles add nothing.',
     'The method: change = step × weight × (result − expected), where step is 24 for your first 30 hands and 12 after, weight is 1 for a bid under 40 and 2 from 40, result is 1 for a win and 0 for a loss, and expected = 1 / (1 + 10^((their average − your average) / 400)).',
     'A void hand (the defenders hold no trump) changes nothing.',
+    'Until you have played 30 hands your rating is shown with a ? (not settled yet) and you have no rank on the leaderboard.',
   ];
   function renderAccountPage() {
     const back = `<button type="button" class="btn small ghost acct-back" id="acctBack">← ${T('Back to the tables')}</button>`;
@@ -145,7 +149,7 @@
       const a = account, tile = (n, label, sub = '') => `<div class="acct-tile"><b>${n}</b><span>${label}</span>${sub ? `<em>${sub}</em>` : ''}</div>`;
       $('accountPage').innerHTML = `${back}
         <h2 class="acct-title">✓ ${esc(a.name)}</h2>
-        <div class="acct-stats">${tile(a.rating, T('Rating'))}${tile(a.hands, T('Hands'), T('won {0}', a.hands_won))}${tile(a.bids, T('Bids'), T('made {0}', a.bids_made))}${tile(a.matches, T('Matches'), T('won {0}', a.matches_won))}</div>
+        <div class="acct-stats">${tile(ratingText(a), T('Rating'))}${tile(a.hands, T('Hands'), T('won {0}', a.hands_won))}${tile(a.bids, T('Bids'), T('made {0}', a.bids_made))}${tile(a.matches, T('Matches'), T('won {0}', a.matches_won))}</div>
         <details class="rules"><summary>${T('How the rating works')}</summary><ul>${RATING_HOW.map((x) => `<li>${T(x)}</li>`).join('')}</ul></details>
         <div class="acct-actions"><button type="button" class="btn primary" id="replayBtn">${T('Replay my last 5 hands')}</button><button type="button" class="btn" id="coachBtn">${T('What went wrong')}</button><button type="button" class="btn ghost" id="signOutBtn">${T('Sign out')}</button></div>`;
       $('replayBtn').onclick = () => socket.emit('myHands');
@@ -156,6 +160,7 @@
   }
   let acctPushed = false;    // the page added its own history entry, so Back (browser or button) returns to the lobby
   function openAccount() {
+    acctView = 'account';
     if (location.hash !== '#account') { history.pushState(null, '', '#account'); acctPushed = true; }
     show('account');
     renderAccountPage();
@@ -166,9 +171,43 @@
     if (acctPushed) history.back();
     else { history.replaceState(null, '', location.pathname + location.search); show('lobby'); }
   }
+  // Leaderboard (#leaderboard): players with 30+ rated hands ranked by rating; below them the new players,
+  // whose rating carries a "?" and no rank. "Active" = seen in the last 30 days (the default view).
+  let board = null, boardActive = true;
+  function renderBoard() {
+    const back = `<button type="button" class="btn small ghost acct-back" id="acctBack">← ${T('Back to the tables')}</button>`;
+    const head = `${back}<h2 class="acct-title">${T('Leaderboard')}</h2>`;
+    if (!board) { $('accountPage').innerHTML = `${head}<p class="hint">${T('Loading…')}</p>`; $('acctBack').onclick = leaveAccount; return; }
+    const keep = (r) => !boardActive || r.active || (account && r.id === account.id);
+    const pct = (r) => (r.hands ? Math.round(100 * r.hands_won / r.hands) : 0);
+    const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm">${esc(r.name)}</td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td></tr>`).join('');
+    const table = (list, prov) => `<table class="board"><thead><tr><th class="rk">${prov ? '' : '#'}</th><th class="nm">${T('Player')}</th><th class="rt">${T('Rating')}</th><th>${T('Hands')}</th><th>${T('Won')}</th></tr></thead><tbody>${rows(list, prov)}</tbody></table>`;
+    const ranked = board.ranked.filter(keep), fresh = board.fresh.filter(keep);
+    const mine = account ? ranked.findIndex((r) => r.id === account.id) : -1;
+    const myLine = !account ? '' : mine >= 0 ? T('You are #{0} of {1}.', mine + 1, ranked.length)
+      : account.hands < board.minHands ? T('You have played {0} of the {1} hands needed for a rank.', account.hands, board.minHands) : '';
+    $('accountPage').innerHTML = `${head}
+      <div class="board-filter"><button type="button" class="btn small${boardActive ? ' primary' : ''}" id="boardAct">${T('Active (last {0} days)', board.activeDays)}</button><button type="button" class="btn small${boardActive ? '' : ' primary'}" id="boardAll">${T('Everyone')}</button></div>
+      ${myLine ? `<p class="board-me">${myLine}</p>` : ''}
+      ${ranked.length ? table(ranked, false) : `<p class="hint">${T('No ranked players yet. A player gets a rank after {0} rated hands.', board.minHands)}</p>`}
+      ${fresh.length ? `<h3 class="board-sub">${T('New players')}</h3><p class="hint">${T('A rating with a ? is not settled yet: fewer than {0} hands played. These players get a rank after {0} hands.', board.minHands)}</p>${table(fresh, true)}` : ''}`;
+    $('acctBack').onclick = leaveAccount;
+    $('boardAct').onclick = () => { boardActive = true; renderBoard(); };
+    $('boardAll').onclick = () => { boardActive = false; renderBoard(); };
+  }
+  function openBoard() {
+    acctView = 'board';
+    if (location.hash !== '#leaderboard') { history.pushState(null, '', '#leaderboard'); acctPushed = true; }
+    show('account');
+    renderBoard();
+    socket.emit('leaderboard');
+  }
+  socket.on('leaderboard', (b) => { if (b) board = b; if (acctView === 'board' && !$('account').classList.contains('hidden')) renderBoard(); });
+  $('boardBtn').onclick = openBoard;
   window.addEventListener('popstate', () => {
     acctPushed = false;
-    if (location.hash === '#account' && !room) openAccount();
+    if (location.hash === '#leaderboard' && !room) openBoard();
+    else if (location.hash === '#account' && !room) openAccount();
     else if (!$('account').classList.contains('hidden')) show('lobby');
   });
   $('acctBtn').onclick = openAccount;
@@ -183,6 +222,7 @@
   });
   renderAccount();
   if (location.hash === '#account' && !new URLSearchParams(location.search).get('room')) openAccount();
+  if (location.hash === '#leaderboard' && !new URLSearchParams(location.search).get('room')) openBoard();
 
   // Coach note: a written review of my last 20 hands, made once a day on the owner's laptop (test/coach_facts.js).
   socket.on('coachNote', (n) => showCoachNote(n));

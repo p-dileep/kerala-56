@@ -74,6 +74,27 @@ const { HUMAN_TUNED_BOTS } = require('../src/bot');
     console.log('records passed');
   }).catch((e) => { console.error(e); process.exit(1); });
 }
+{ // leaderboard: ranked from 30 rated hands, provisional ("?") below that, no row before the first hand
+  const assert = require('assert');
+  const { makeAccounts, NEW_HANDS } = require('../src/accounts');
+  const acc = makeAccounts();
+  acc.loaded.then(async () => {
+    const ids = [];
+    for (const n of ['Board A', 'Board B', 'Board C', 'Board D']) ids.push((await acc.register(n, '1234')).id);
+    const win = { receiver: 0, made: true, contract: { seat: 0, value: 28 } }, lose = { receiver: 1, made: false, contract: { seat: 0, value: 28 } };
+    const play = (id, n, res) => { for (let i = 0; i < n; i++) acc.recordHand([{ pid: id }, {}, {}, {}, {}, {}], res); };
+    play(ids[0], NEW_HANDS, win); play(ids[1], NEW_HANDS, lose); play(ids[2], NEW_HANDS - 1, win);   // D never plays
+    assert.equal(acc.get(ids[0]).provisional, false);
+    assert.equal(acc.get(ids[2]).provisional, true);
+    const b = await acc.board();
+    assert.deepEqual(b.ranked.map((r) => r.name), ['Board A', 'Board B']);
+    assert.deepEqual(b.fresh.map((r) => r.name), ['Board C']);
+    assert.ok(b.ranked[0].rating > b.ranked[1].rating && b.ranked[0].active && b.minHands === NEW_HANDS);
+    assert.deepEqual(Object.keys(b.ranked[0]).sort(), ['active', 'hands', 'hands_won', 'id', 'name', 'rating']);   // no PIN hash, no dates
+    const old = await acc.board(Date.now() + 31 * 24 * 3600 * 1000);
+    assert.equal(old.ranked[0].active, false);
+  }).catch((e) => { console.error('leaderboard test failed:', e); process.exit(1); });
+}
 { // two servers on one store (play56.in and the Render copy on Supabase): names and records stay in step
   const assert = require('assert');
   const { makeAccounts } = require('../src/accounts');

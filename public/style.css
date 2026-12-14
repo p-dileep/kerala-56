@@ -774,7 +774,46 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
 .react-fx.sticker { width: auto; height: auto; margin: 0; transform: translate(-50%, -100%); font-size: clamp(22px, 4.6vw, 34px);
   background: var(--ivory); color: var(--ink); border-radius: 16px; padding: .25em .5em .1em; box-shadow: 0 6px 18px rgba(0,0,0,.4); white-space: nowrap; }
 .react-fx.spark { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; }
-.seat.react-shake { animation: react-shake .5s ease-in-out; }
-@keyframes react-shake { 20%, 60% { translate: -5px 0; } 40%, 80% { translate: 5px 0; } }
-.seat.react-hot { animation: react-hot .9s ease-in-out; }
-@keyframes react-hot { 30%, 70% { box-shadow: 0 0 0 4px #E0301E, 0 0 24px 8px rgba(224,48,30,.7); } }
+/* impact throws (coconut, bucket of water): the pieces; app.js places and moves them */
+.react-fx.half.hl { clip-path: inset(0 50% 0 0); } .react-fx.half.hr { clip-path: inset(0 0 0 50%); }
+.react-fx.half::after { content: ''; position: absolute; top: 12%; height: 76%; width: 16%; left: 42%; border-radius: 50%; background: #FFF9EA; box-shadow: 0 0 0 2px #E9DFC6 inset; }
+.react-fx.half.hl::after { left: 38%; } .react-fx.half.hr::after { left: 46%; }
+.react-fx.drop { width: 9px; height: 13px; margin: -6px 0 0 -4px; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  background: radial-gradient(circle at 35% 35%, #E4F5FF, #5BB8F0 55%, #2B83C6); }
+.react-fx.drop.milk { background: radial-gradient(circle at 35% 35%, #fff, #EAF3F2 60%, #C9DAD8); }
+.react-fx.drop.drip { width: 7px; height: 11px; margin: 0 0 0 -3px; }
+.react-fx.shell { width: 9px; height: 7px; margin: -3px 0 0 -4px; background: #6B4423; border-radius: 2px 5px 2px 4px; box-shadow: inset -2px -1px 0 #8A5A30; }
+.react-fx.ring { border: 4px solid rgba(255,255,255,.95); border-radius: 50%; box-shadow: 0 0 18px 4px rgba(255,255,255,.55); }
+.react-fx.star { width: 1em; height: 1em; margin: -.5em 0 0 -.5em; font-size: 20px; color: #F4C542; text-shadow: 0 0 6px rgba(244,197,66,.8); }
+.react-fx.pour { transform-origin: 50% 0; clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); filter: blur(.7px);
+  background: linear-gradient(90deg, rgba(43,131,198,.75), rgba(143,211,250,.9) 30%, rgba(228,245,255,.95) 50%, rgba(143,211,250,.9) 70%, rgba(43,131,198,.75)); }
+.react-fx.wet { border-radius: 14px; background: linear-gradient(180deg, rgba(143,211,250,.5), rgba(43,131,198,.3)); box-shadow: inset 0 0 14px rgba(228,245,255,.6); }
+.react-fx.puddle { height: 12px; border-radius: 50%; background: radial-gradient(ellipse at 50% 40%, rgba(228,245,255,.85), rgba(91,184,240,.7) 55%, rgba(43,131,198,.35)); }
+.react-fx.drop.yolk { background: radial-gradient(circle at 35% 35%, #FFF3B0, #F7C52B 55%, #E09A12); }
+.react-fx.drop.pulp { background: radial-gradient(circle at 35% 35%, #FF9A8A, #E23A2E 55%, #A81E1A); }
+.react-fx.eggshell { width: 10px; height: 8px; margin: -4px 0 0 -5px; background: #F3E4CF; border-radius: 60% 40% 10% 10% / 80% 80% 10% 10%; box-shadow: inset -2px -1px 0 #D9BF9C; }
+.react-fx.seed { width: 5px; height: 7px; margin: -3px 0 0 -2px; background: #F6E3A1; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; box-shadow: 0 0 0 1px rgba(168,30,26,.5); }
+.react-fx.stain { border-radius: 14px; background: radial-gradient(ellipse at 50% 35%, rgba(226,58,46,.55), rgba(168,30,26,.3) 60%, rgba(168,30,26,.12)); }
+.react-fx.stink { width: 6px; height: 22px; margin: -11px 0 0 -3px; border-radius: 50%; border-left: 3px solid rgba(150,190,70,.85); filter: blur(.4px); }
+.react-fx.pow { background: #FFD23F; box-shadow: none;
+  clip-path: polygon(50% 0, 61% 30%, 90% 12%, 74% 40%, 100% 50%, 74% 60%, 90% 88%, 61% 70%, 50% 100%, 39% 70%, 10% 88%, 26% 60%, 0 50%, 26% 40%, 10% 12%, 39% 30%); }
+.react-fx.hot { border-radius: 16px; background: rgba(224,48,30,.32); box-shadow: 0 0 0 3px #E0301E, 0 0 26px 10px rgba(224,48,30,.7); animation: rx-hot .38s ease-in-out infinite alternate; }
+@keyframes rx-hot { to { background: rgba(244,120,30,.42); box-shadow: 0 0 0 3px #F4781E, 0 0 34px 14px rgba(244,120,30,.75); } }
+.react-fx.flame { width: 14px; height: 20px; margin: -14px 0 0 -7px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; clip-path: polygon(50% 0, 78% 38%, 100% 70%, 78% 100%, 22% 100%, 0 70%, 22% 38%);
+  background: radial-gradient(ellipse at 50% 78%, #FFF3B0 0 22%, #FFC02E 40%, #F4601E 72%, #C2261A); }
+.react-fx.puff { width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.95), rgba(255,255,255,.55) 55%, rgba(255,255,255,0) 72%); }
+.react-fx.puff.smoke { background: radial-gradient(circle, rgba(90,90,90,.8), rgba(90,90,90,.4) 55%, rgba(90,90,90,0) 72%); }
+.react-fx.puff.steam { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+.react-fx.glow, .react-fx.rays { z-index: 26; }
+.react-fx.glow { border-radius: 20px; box-shadow: 0 0 0 2px rgba(244,197,66,.9), 0 0 26px 10px rgba(244,197,66,.55), inset 0 0 18px rgba(255,236,170,.45); animation: rx-glow 1.1s ease-in-out infinite alternate; }
+@keyframes rx-glow { to { box-shadow: 0 0 0 2px rgba(255,226,130,1), 0 0 38px 16px rgba(244,197,66,.7), inset 0 0 24px rgba(255,236,170,.6); } }
+.react-fx.rays { border-radius: 50%; background: repeating-conic-gradient(rgba(255,226,130,.75) 0 9deg, rgba(255,226,130,0) 9deg 30deg);
+  -webkit-mask: radial-gradient(circle, #000 12%, rgba(0,0,0,.6) 40%, transparent 70%); mask: radial-gradient(circle, #000 12%, rgba(0,0,0,.6) 40%, transparent 70%); }
+.react-fx.petal { width: 8px; height: 11px; margin: -5px 0 0 -4px; border-radius: 60% 60% 60% 60% / 80% 80% 40% 40%; background: radial-gradient(circle at 40% 30%, #fff, #F4EEDC 70%, #E4D9BC); }
+.react-fx.petal:nth-of-type(4n) { background: radial-gradient(circle at 40% 30%, #FFB37A, #F07A2E); }
+.react-fx.twinkle { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #FFE68A; filter: drop-shadow(0 0 4px rgba(255,226,130,.9));
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+.react-fx.confetti { width: 6px; height: 10px; margin: -5px 0 0 -3px; border-radius: 1px; }
+.react-fx.tick { width: 3px; height: 9px; margin: -4px 0 0 -1px; border-radius: 2px; background: #FFE68A; }
+.react-fx.heart { width: 1em; height: 1em; margin: -.5em 0 0 -.5em; font-size: 18px; color: #F0607A; text-shadow: 0 0 6px rgba(240,96,122,.6); }
+.react-fx.rocket { width: 5px; height: 30px; margin: 0 0 0 -2px; border-radius: 3px 3px 0 0; transform-origin: 50% 0; filter: drop-shadow(0 0 5px rgba(255,236,170,.9)); }

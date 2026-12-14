@@ -449,67 +449,363 @@
   });
   const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2];
   const at = ([x, y], s = 1, extra = '') => `translate(${x}px, ${y}px) scale(${s}) ${extra}`;
-  function fxEl(html, cls = '') {
+  function fxEl(html, cls = '', life = 4000) {
     const el = document.createElement('div');
     el.className = `react-fx ${cls}`;
     el.innerHTML = html;
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 4000);   // whatever happens to the animations
+    setTimeout(() => el.remove(), life);   // whatever happens to the animations
     return el;
   }
-  async function flyThrow(from, to, item) {
-    const x = RX.throws.find((t) => t.id === item), ra = seatBox(from), rb = seatBox(to);
-    if (!x || !ra || !rb) return;
-    const a = centre(ra), b = centre(rb);
-    const el = fxEl(rxIcon(x));
-    const spin = item === 'slipper' ? 'rotate(665deg)' : item === 'payasam' ? '' : 'rotate(25deg)';
-    const mid = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 60];   // a little arc
-    await el.animate([{ transform: at(a, .6) }, { transform: at(mid, 1, spin ? 'rotate(240deg)' : ''), offset: .5 }, { transform: at(b, 1.1, spin) }],
-      { duration: 700, easing: 'cubic-bezier(.25,.7,.35,1)', fill: 'forwards' }).finished.catch(() => {});
-    const land = (frames, ms = 900) => el.animate(frames, { duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
-    const seatFx = (cls) => { const s = seatEl(to); if (s) { s.classList.remove(cls); void s.offsetWidth; s.classList.add(cls); setTimeout(() => s.classList.remove(cls), 1000); } };
-    const top = [b[0], rb.top + 6];
-    if (item === 'egg' || item === 'tomato') {
-      el.innerHTML = rxImg(RX.fx[item]);
-      el.style.fontSize = `${Math.min(96, Math.max(56, rb.width * .9))}px`;
-      await land([{ transform: at(b, .3), opacity: 1 }, { transform: at(b, 1.05), opacity: .95, offset: .25 }, { transform: at([b[0], b[1] + 14], 1, 'scaleY(1.15)'), opacity: 0 }], 1100);
-    } else if (item === 'water') {
-      el.innerHTML = rxImg(RX.fx.water);
-      el.style.fontSize = `${Math.min(100, Math.max(60, rb.width))}px`;
-      await land([{ transform: at(b, .4), opacity: 1 }, { transform: at(b, 1.2), opacity: 0 }], 800);
-    } else if (item === 'slipper') {   // a few whacks on the seat, the seat jolting at each one
-      const up = [b[0] + 18, b[1] - 34], hit = [b[0], b[1] - 4], f = [];
-      for (let i = 0; i < 3; i++) f.push({ transform: at(up, 1.1, 'rotate(-55deg)'), offset: i / 3 }, { transform: at(hit, 1.15, 'rotate(20deg)'), offset: i / 3 + .2 });
-      f.push({ transform: at(hit, 1.1, 'rotate(20deg)'), opacity: 1, offset: .9 }, { transform: at(hit, 1, 'rotate(20deg)'), opacity: 0 });
-      [0, 1, 2].forEach((i) => setTimeout(() => seatFx('react-shake'), 230 + i * 380));
-      await land(f, 1250);
-    } else if (item === 'coconut') {
-      seatFx('react-shake');
-      await land([{ transform: at(b, 1.1) }, { transform: at([b[0], b[1] + 10], 1), offset: .3 }, { transform: at([b[0], b[1] + 10], 1), opacity: 0 }], 900);
-    } else if (item === 'chilli') {
-      seatFx('react-hot');
-      const steam = fxEl('💨');
-      steam.animate([{ transform: at([b[0] + 20, b[1] - 10], .6), opacity: 0 }, { transform: at([b[0] + 26, b[1] - 50], 1), opacity: 1, offset: .4 }, { transform: at([b[0] + 30, b[1] - 80], 1.2), opacity: 0 }], { duration: 900, fill: 'forwards' }).finished.then(() => steam.remove(), () => steam.remove());
-      await land([{ transform: at(b, 1.1), opacity: 1 }, { transform: at(b, 1), opacity: 0 }], 900);
-    } else if (item === 'crown') {
-      await land([{ transform: at(b, 1.1) }, { transform: at(top, 1), offset: .3 }, { transform: at(top, 1), offset: .85, opacity: 1 }, { transform: at(top, 1), opacity: 0 }], 1100);
-    } else if (item === 'garland' || item === 'ponnada') {
-      el.style.fontSize = `${Math.min(72, Math.max(48, rb.width * .8))}px`;
-      await land([{ transform: at([b[0], b[1] - 30], 1.3) }, { transform: at(b, 1), offset: .35 }, { transform: at(b, 1), offset: .85, opacity: 1 }, { transform: at(b, 1), opacity: 0 }], 1200);
-    } else if (item === 'clap') {
-      await land([{ transform: at(b, 1.1) }, { transform: at(b, 1.4), offset: .2 }, { transform: at(b, 1.1), offset: .4 }, { transform: at(b, 1.4), offset: .6 }, { transform: at(b, 1.1), opacity: 1, offset: .8 }, { transform: at(b, 1.1), opacity: 0 }], 1000);
-    } else if (item === 'fireworks') {
-      const COLS = ['#F4A23C', '#FBF6E9', '#D9A93A', '#C2394A', '#6FB53A', '#4FA3E0'];
-      for (let i = 0; i < 12; i++) {
-        const s = fxEl('', 'spark'), ang = (i / 12) * 2 * Math.PI, d = Math.max(50, rb.width * .7);
-        s.style.background = COLS[i % COLS.length];
-        s.animate([{ transform: at(top, 1), opacity: 1 }, { transform: at([top[0] + Math.cos(ang) * d, top[1] + Math.sin(ang) * d], .6), opacity: 0 }], { duration: 800, easing: 'ease-out', fill: 'forwards' }).finished.then(() => s.remove(), () => s.remove());
-      }
-      await land([{ transform: at(b, 1.1), opacity: 1 }, { transform: at(top, 1.5), opacity: 0 }], 800);
-    } else {   // payasam: comes to rest beside them
-      await land([{ transform: at(b, 1.1), opacity: 1 }, { transform: at(b, 1), offset: .2 }, { transform: at(b, 1), offset: .85, opacity: 1 }, { transform: at(b, 1), opacity: 0 }], 1000);
+  // ---- impact throws (coconut, bucket of water): a wind-up, a fast flight, a hard stop on contact, the seat
+  // knocked back, the table jolted, pieces flying off and something left behind for a few seconds.
+  // Every keyframe uses the same translate-scale-rotate list (tf), or the browser drops the full turns.
+  const calmMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const tf = ([x, y], s = 1, r = 0) => `translate(${x}px, ${y}px) scale(${s}) rotate(${r}deg)`;
+  const play = (el, frames, opts) => el.animate(frames, { fill: 'both', ...opts }).finished.catch(() => {});   // both: a delayed piece waits in its first frame
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not allowed here */ } };
+  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1; return [dx / n, dy / n]; };
+  const rnd = (lo, hi) => lo + Math.random() * (hi - lo);
+  function bit(cls, css = {}, html = '', life = 4000) { const el = fxEl(html, cls, life); Object.assign(el.style, css); return el; }
+  // a piece thrown from p: `dist` px along angle `ang` (radians; up is negative y), then falling `drop` px
+  function fling(el, p, ang, dist, drop, ms, spin = 0, s0 = 1, s1 = .7) {
+    const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist;
+    return play(el, [
+      { transform: tf(p, s0, 0), opacity: 1, easing: 'cubic-bezier(.15,.75,.4,1)' },
+      { transform: tf([p[0] + dx * .65, p[1] + dy], (s0 + s1) / 2, spin * .5), opacity: 1, offset: .42, easing: 'cubic-bezier(.55,0,.9,.55)' },
+      { transform: tf([p[0] + dx, p[1] + dy + drop], s1, spin), opacity: 0 }], { duration: ms }).then(() => el.remove());
+  }
+  // the seat is knocked `px` along d and springs back (translate / rotate are free: the seat is placed by transform)
+  function knockSeat(to, d, px, turn = 4) {
+    const s = seatEl(to), t = d[0] >= 0 ? turn : -turn;
+    if (!s) return;
+    const k = (f, r) => ({ translate: `${d[0] * px * f}px ${d[1] * px * f}px`, rotate: `${t * r}deg` });
+    s.animate([{ ...k(0, 0), easing: 'cubic-bezier(.1,.9,.3,1)' }, { ...k(1, 1), offset: .12 }, { ...k(-.4, -.5), offset: .38 }, { ...k(.18, .2), offset: .62 }, { ...k(-.06, 0), offset: .82 }, k(0, 0)], { duration: 700 });
+  }
+  function shakeTable(px) {
+    if (calmMotion) return;
+    $('table').animate([{ translate: '0 0' }, { translate: `${px}px ${-px * .6}px` }, { translate: `${-px * .8}px ${px * .5}px` }, { translate: `${px * .5}px ${px * .3}px` }, { translate: `${-px * .25}px 0` }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' });
+  }
+  function ringAt(p, size) {
+    const r = bit('ring', { width: `${size}px`, height: `${size}px`, margin: `${-size / 2}px 0 0 ${-size / 2}px` });
+    play(r, [{ transform: tf(p, .25), opacity: .95 }, { transform: tf(p, 1.5), opacity: 0 }], { duration: 380, easing: 'ease-out' }).then(() => r.remove());
+  }
+  // pull back, then throw hard: the item speeds up all the way and is biggest on arrival
+  async function hurl(el, a, b, { spin = 0, ms = 360, grow = 1.3, lean = 0 } = {}) {
+    const d = unit(a, b), back = [a[0] - d[0] * 18, a[1] - d[1] * 18];
+    await play(el, [{ transform: tf(a, .55, lean), opacity: 0 }, { transform: tf(a, .7, lean), opacity: 1, offset: .25 }, { transform: tf(back, .85, lean - spin * .04) }], { duration: 200, easing: 'ease-out' });
+    const mid = [(back[0] + b[0]) / 2, Math.min(back[1], b[1]) - 26];
+    await play(el, [{ transform: tf(back, .85, lean - spin * .04) }, { transform: tf(mid, 1.05, lean + spin * .4), offset: .5 }, { transform: tf(b, grow, lean + spin) }], { duration: ms, easing: 'cubic-bezier(.5,0,.9,.5)' });
+  }
+  const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const onScreen = ([x, y], m = 34) => [clampTo(x, m, window.innerWidth - m), clampTo(y, m, window.innerHeight - m)];   // for what happens above a seat at the top edge
+  const icon = (x, px, cls = '', life = 4000) => { const el = fxEl(typeof x === 'string' ? rxImg(x) : rxIcon(x), cls, life); el.style.fontSize = `${px / 1.4}px`; return el; };
+  // n pieces flung from p; ang in half-turns measured upward from the right (0..1 = the upper half, 0..2 = all round)
+  function burst(n, make, p, ang, dist, drop, ms, spin = [0, 0], s = [1, .6]) {
+    for (let i = 0; i < n; i++) fling(make(i), p, -Math.PI * rnd(ang[0], ang[1]), rnd(dist[0], dist[1]), rnd(drop[0], drop[1]), rnd(ms[0], ms[1]), rnd(spin[0], spin[1]), rnd(s[0], s[0] * 1.3), s[1]);
+  }
+  // something left on the seat for a while (a stain, a wet sheen, a glow): a box over the seat that fades out
+  function cover(cls, b, rb, ms, pad = 0) {
+    const w = rb.width + pad * 2, h = rb.height + pad * 2;
+    const el = bit(cls, { width: `${w}px`, height: `${h}px`, margin: `${-h / 2}px 0 0 ${-w / 2}px` }, '', ms + 1500);
+    play(el, [{ transform: tf(b), opacity: 0 }, { transform: tf(b), opacity: 1, offset: Math.min(.2, 160 / ms) }, { transform: tf(b), opacity: .85, offset: .65 }, { transform: tf(b), opacity: 0 }], { duration: ms }).then(() => el.remove());
+  }
+  function drips(cls, rb, n, start = 350, gap = 330) {
+    for (let i = 0; i < n; i++) {
+      const dp = bit(`drop drip ${cls}`, {}, '', 7000), p0 = [rb.left + rb.width * rnd(.1, .9), rb.bottom - 2];
+      play(dp, [{ transform: tf(p0, .5), opacity: 0 }, { transform: tf(p0, 1), opacity: 1, offset: .3, easing: 'ease-in' }, { transform: tf([p0[0], p0[1] + 22], .9), opacity: 0 }], { duration: 520, delay: start + i * gap + rnd(0, 150) }).then(() => dp.remove());
     }
-    el.remove();
+  }
+  // slow things coming down around the seat (petals, confetti, glitter), swaying as they fall
+  function shower(n, make, rb, { over = 50, fall = [70, 120], ms = [1500, 2600], span = 2400, spread = .7 } = {}) {
+    const cx = rb.left + rb.width / 2;
+    for (let i = 0; i < n; i++) {
+      const el = make(i), x0 = cx + rnd(-1, 1) * rb.width * spread, y0 = rb.top - rnd(10, over), sw = rnd(8, 18) * (i % 2 ? 1 : -1), f = rnd(fall[0], fall[1]), r = rnd(-260, 260);
+      play(el, [{ transform: tf([x0, y0], .6, 0), opacity: 0 }, { transform: tf([x0 + sw, y0 + f * .3], 1, r * .3), opacity: 1, offset: .25 }, { transform: tf([x0 - sw, y0 + f * .65], 1, r * .65), opacity: 1, offset: .65 },
+        { transform: tf([x0 + sw * .5, y0 + f], .8, r), opacity: 0 }], { duration: rnd(ms[0], ms[1]), delay: rnd(0, span) }).then(() => el.remove());
+    }
+  }
+  // little four-point glints blinking on and around the seat
+  function sparkle(n, rb, span, pad = 14) {
+    for (let i = 0; i < n; i++) {
+      const el = bit('twinkle', {}, '', span + 2500), p = [rnd(rb.left - pad, rb.right + pad), rnd(rb.top - pad, rb.bottom + pad)], s = rnd(.6, 1.3);
+      play(el, [{ transform: tf(p, 0, 0), opacity: 0 }, { transform: tf(p, s, 45), opacity: 1, offset: .5 }, { transform: tf(p, 0, 90), opacity: 0 }], { duration: rnd(500, 800), delay: rnd(0, span) }).then(() => el.remove());
+    }
+  }
+  // wisps rising (steam, smoke, a bad smell)
+  function wisps(cls, n, from, { rise = [36, 60], ms = [900, 1400], span = 1800, drift = 12 } = {}) {
+    for (let i = 0; i < n; i++) {
+      const el = bit(cls, {}, '', span + 3000), p = from(i), up = rnd(rise[0], rise[1]), sw = rnd(-drift, drift);
+      play(el, [{ transform: tf(p, .4, 0), opacity: 0 }, { transform: tf([p[0] + sw, p[1] - up * .4], .9, sw), opacity: .9, offset: .35 }, { transform: tf([p[0] - sw * .6, p[1] - up * .75], 1.2, -sw), opacity: .6, offset: .7 },
+        { transform: tf([p[0] + sw * .4, p[1] - up], 1.5, 0), opacity: 0 }], { duration: rnd(ms[0], ms[1]), delay: rnd(0, span), easing: 'ease-out' }).then(() => el.remove());
+    }
+  }
+  // the seat's own moves for the kind items: a happy hop; for the chilli: a shiver
+  function hopSeat(to, px = 8, n = 2) {
+    const s = seatEl(to), f = [];
+    if (!s) return;
+    for (let i = 0; i < n; i++) f.push({ translate: '0 0', offset: i / n, easing: 'cubic-bezier(.2,.8,.4,1)' }, { translate: `0 ${-px * (1 - i * .35)}px`, offset: (i + .45) / n, easing: 'cubic-bezier(.6,0,.8,.4)' });
+    f.push({ translate: '0 0' });
+    s.animate(f, { duration: 300 * n });
+  }
+  function shiverSeat(to, ms) {
+    const s = seatEl(to), f = [], n = Math.round(ms / 45);
+    if (!s) return;
+    for (let i = 0; i <= n; i++) { const k = i === n ? 0 : 1 - i / n * .5; f.push({ translate: `${(i % 2 ? 2.5 : -2.5) * k}px ${(i % 3 ? -1 : 1) * k}px` }); }
+    s.animate(f, { duration: ms });
+  }
+  function seeStars(b, rb) {
+    const c = [b[0], rb.top - 6], R = Math.max(18, rb.width * .26);
+    const orbit = (deg, s, o) => ({ transform: `translate(${c[0]}px, ${c[1]}px) scale(1, .42) rotate(${deg}deg) translate(${R}px, 0) rotate(${-deg}deg) scale(${s}, ${s * 2.38})`, opacity: o });
+    return Promise.all([0, 120, 240].map((ph) => {
+      const st = bit('star', {}, '★');
+      return play(st, [orbit(ph, .4, 0), { ...orbit(ph + 180, 1, 1), offset: .2 }, { ...orbit(ph + 720, 1, 1), offset: .8 }, orbit(ph + 900, .5, 0)], { duration: 1700, easing: 'linear' }).then(() => st.remove());
+    }));
+  }
+  function powAt(p, size) {
+    const el = bit('pow', { width: `${size}px`, height: `${size}px`, margin: `${-size / 2}px 0 0 ${-size / 2}px` }), r = rnd(-30, 30);
+    play(el, [{ transform: tf(p, .2, r), opacity: 1, easing: 'cubic-bezier(.1,.9,.3,1.2)' }, { transform: tf(p, 1.15, r + 12), opacity: 1, offset: .35 }, { transform: tf(p, 1.3, r + 18), opacity: 0 }], { duration: 340 }).then(() => el.remove());
+  }
+  // a gentle throw for the kind items: a high, slow arc, no impact
+  function loft(el, a, b, { ms = 850, lift = 70, s0 = .6, s1 = 1.15, r0 = -14, r1 = 6 } = {}) {
+    const mid = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - lift];
+    return play(el, [{ transform: tf(a, s0, r0), opacity: 0 }, { transform: tf(a, s0, r0), opacity: 1, offset: .08, easing: 'cubic-bezier(.2,.7,.5,1)' },
+      { transform: tf(mid, (s0 + s1) / 2 + .1, -r0 * .5), opacity: 1, offset: .55, easing: 'cubic-bezier(.4,0,.7,.6)' }, { transform: tf(b, s1, r1), opacity: 1 }], { duration: ms });
+  }
+  // holds where it is, breathing a little, then fades
+  const linger = (el, p, ms, s = 1, sway = 3) => play(el, [{ transform: tf(p, s, 0), opacity: 1 }, { transform: tf(p, s * 1.03, sway), opacity: 1, offset: .25 }, { transform: tf(p, s, -sway), opacity: 1, offset: .5 }, { transform: tf(p, s * 1.03, sway * .6), opacity: 1, offset: .75 },
+    { transform: tf(p, s, 0), opacity: 1, offset: .88 }, { transform: tf([p[0], p[1] - 6], s * 1.06, 0), opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).then(() => el.remove());
+
+  const THROW_FX = {
+    async coconut({ to, x, a, b, rb, d }) {
+      const size = clampTo(rb.width * .5, 44, 64), el = icon(x, size);
+      const hit = [b[0] - d[0] * rb.width * .12, b[1] - rb.height * .18];
+      await hurl(el, a, hit, { spin: 540 });
+      buzz(45); knockSeat(to, d, 18); shakeTable(6); ringAt(hit, size * 1.5);
+      await play(el, [{ transform: tf(hit, 1.3, 540) }, { transform: tf([hit[0] + d[0] * 3, hit[1] + d[1] * 3], 1.5, 540), offset: .45 }, { transform: tf(hit, 1.3, 540) }], { duration: 95 });   // the hard stop
+      const up = [hit[0] - d[0] * 8, hit[1] - 30];
+      await play(el, [{ transform: tf(hit, 1.3, 540), easing: 'cubic-bezier(.15,.8,.4,1)' }, { transform: tf(up, 1.2, 585) }], { duration: 170 });
+      el.remove();
+      // cracks in two: the halves fall away either side, coconut water and bits of shell fly
+      fling(icon(x, size, 'half hl'), up, Math.PI * 1.18, 40, 96, 900, -190, 1.2, 1);
+      fling(icon(x, size, 'half hr'), up, -Math.PI * .18, 40, 96, 900, 190, 1.2, 1);
+      burst(9, () => bit('drop milk'), up, [.12, .88], [26, 58], [50, 90], [550, 850], [-90, 90], [.7, .5]);
+      burst(5, () => bit('shell'), up, [.05, .95], [30, 66], [60, 100], [600, 900], [-400, 400], [1, .8]);
+      await wait(180);
+      await seeStars(b, rb);
+    },
+    async water({ to, x, a, b, rb }) {
+      const size = clampTo(rb.width * .6, 50, 76), el = icon(x, size);
+      const over = [b[0] - size * .42, rb.top - size * .5];
+      await hurl(el, a, over, { spin: 0, lean: -20, grow: 1.25, ms: 340 });
+      play(el, [{ transform: tf(over, 1.25, -20), easing: 'cubic-bezier(.4,0,.8,.6)' }, { transform: tf(over, 1.25, 118) }], { duration: 170 });   // tipped over them
+      await wait(90);
+      // the water comes down in one sheet
+      const w = Math.max(30, rb.width * .42), top = rb.top - size * .28, h = rb.bottom - top + 4;
+      const sheet = bit('pour', { width: `${w}px`, height: `${h}px`, margin: `0 0 0 ${-w / 2}px` });
+      const col = (y, sy, o = 1) => ({ transform: `translate(${b[0]}px, ${y}px) scale(1, ${sy})`, opacity: o });
+      play(sheet, [{ ...col(top, .05), easing: 'cubic-bezier(.5,0,1,.6)' }, { ...col(top, 1), offset: .22 }, { ...col(top, 1), offset: .62, easing: 'ease-in' }, col(top + h, 0, .8)], { duration: 640 }).then(() => sheet.remove());
+      await wait(140);
+      buzz(60); knockSeat(to, [0, 1], 10, 0); shakeTable(4);
+      const sp = icon(RX.fx.water, clampTo(rb.width * 1.05, 64, 110));
+      play(sp, [{ transform: tf(b, .35), opacity: 1, easing: 'cubic-bezier(.1,.8,.3,1)' }, { transform: tf(b, 1.15), opacity: 1, offset: .35 }, { transform: tf([b[0], b[1] + 8], 1.35), opacity: 0 }], { duration: 620 }).then(() => sp.remove());
+      for (let i = 0; i < 16; i++) {
+        const side = i % 2 ? 1 : -1, from = [b[0] + side * rnd(0, rb.width * .3), b[1] - rb.height * .2];
+        fling(bit('drop'), from, side > 0 ? -Math.PI * rnd(.08, .42) : -Math.PI * rnd(.58, .92), rnd(34, 84), rnd(50, 110), rnd(520, 900), side * rnd(30, 120), rnd(.8, 1.4), .6);
+      }
+      // left soaked: a wet sheen over the seat, drips off its edge, a puddle under it
+      cover('wet', b, rb, 3200);
+      const pw = rb.width * 1.15, pud = bit('puddle', { width: `${pw}px`, margin: `-6px 0 0 ${-pw / 2}px` }, '', 6000), pp = [b[0], rb.bottom + 5];
+      const pf = (sx, o) => ({ transform: `translate(${pp[0]}px, ${pp[1]}px) scale(${sx}, 1)`, opacity: o });
+      play(pud, [pf(.15, 0), { ...pf(1, .9), offset: .16, easing: 'ease-out' }, { ...pf(1.05, .8), offset: .7 }, pf(1.05, 0)], { duration: 3200 }).then(() => pud.remove());
+      drips('', rb, 7);
+      await wait(330);
+      const off = [over[0] - 40, over[1] - 26];   // the empty bucket tumbles off
+      await play(el, [{ transform: tf(over, 1.25, 118), opacity: 1, easing: 'cubic-bezier(.15,.75,.4,1)' }, { transform: tf(off, 1.15, 20), opacity: 1, offset: .4, easing: 'cubic-bezier(.55,0,.9,.55)' }, { transform: tf([off[0] - 22, off[1] + 130], 1, -90), opacity: 0 }], { duration: 800 });
+      el.remove();
+    },
+    async egg({ to, x, a, b, rb, d }) {
+      const size = clampTo(rb.width * .42, 38, 56), el = icon(x, size);
+      const hit = [b[0] - d[0] * rb.width * .1, b[1] - rb.height * .14];
+      await hurl(el, a, hit, { spin: 400, grow: 1.2 });
+      el.remove();
+      buzz(30); knockSeat(to, d, 11, 3); shakeTable(3); ringAt(hit, size * 1.2);
+      burst(7, () => bit('eggshell'), hit, [.05, .95], [24, 60], [50, 100], [500, 850], [-500, 500], [1, .8]);
+      burst(7, () => bit('drop yolk'), hit, [.1, .9], [18, 50], [40, 80], [450, 750], [-60, 60], [.8, .5]);
+      // splats wide, then slides slowly down the seat
+      const sp = icon(RX.fx.egg, clampTo(rb.width * .9, 60, 104)), low = (dy, sx, sy) => `translate(${hit[0]}px, ${hit[1] + dy}px) scale(${sx}, ${sy}) rotate(0deg)`;
+      play(sp, [{ transform: low(0, .15, .15), opacity: 1, easing: 'cubic-bezier(.1,.9,.3,1.3)' }, { transform: low(0, 1.12, 1.12), opacity: 1, offset: .07 }, { transform: low(0, 1, 1), opacity: 1, offset: .13, easing: 'ease-in' },
+        { transform: low(24, .95, 1.2), opacity: .95, offset: .8 }, { transform: low(32, .9, 1.3), opacity: 0 }], { duration: 2700 }).then(() => sp.remove());
+      drips('yolk', rb, 4, 500, 380);
+      wisps('stink', 6, () => [rnd(rb.left + 8, rb.right - 8), rb.top + 4], { span: 1700 });   // it was a rotten one
+      await wait(2700);
+    },
+    async tomato({ to, x, a, b, rb, d }) {
+      const size = clampTo(rb.width * .46, 40, 60), el = icon(x, size);
+      const hit = [b[0] - d[0] * rb.width * .1, b[1] - rb.height * .1];
+      await hurl(el, a, hit, { spin: 320, grow: 1.25 });
+      await play(el, [{ transform: `translate(${hit[0]}px, ${hit[1]}px) scale(1.25, 1.25) rotate(320deg)` }, { transform: `translate(${hit[0]}px, ${hit[1]}px) scale(1.6, .9) rotate(320deg)` }], { duration: 60 });   // squashed flat
+      el.remove();
+      buzz(35); knockSeat(to, d, 13, 3); shakeTable(4);
+      burst(16, () => bit('drop pulp'), hit, [0, 2], [30, 84], [20, 70], [500, 900], [-90, 90], [.8, .5]);
+      burst(7, () => bit('seed'), hit, [0, 2], [20, 60], [30, 70], [500, 800], [-300, 300], [1, .8]);
+      const sp = icon(RX.fx.tomato, clampTo(rb.width * .95, 64, 108));
+      play(sp, [{ transform: tf(hit, .15, -8), opacity: 1, easing: 'cubic-bezier(.1,.9,.3,1.3)' }, { transform: tf(hit, 1.2, 0), opacity: 1, offset: .08 }, { transform: tf(hit, 1.05, 0), opacity: 1, offset: .14 },
+        { transform: tf([hit[0], hit[1] + 6], 1.05, 0), opacity: .95, offset: .75 }, { transform: tf([hit[0], hit[1] + 12], 1.08, 0), opacity: 0 }], { duration: 2300 }).then(() => sp.remove());
+      cover('stain', b, rb, 2800);
+      drips('pulp', rb, 5, 450, 300);
+      await wait(2400);
+    },
+    async slipper({ to, x, a, b, rb, d }) {
+      const size = clampTo(rb.width * .5, 44, 62), el = icon(x, size), side = d[0] >= 0 ? 1 : -1;
+      const spot = (s) => [b[0] - s * rb.width * .16, b[1] - rb.height * .12];
+      let p = spot(side), rot = 720 * side;
+      await hurl(el, a, p, { spin: rot, grow: 1.3, ms: 320 });
+      for (let i = 0; i < 3; i++) {   // three slaps, from one side then the other, the last the hardest
+        const s = i % 2 ? -side : side, hard = i === 2;
+        if (i) {
+          const q = spot(s), back = [b[0] - s * (rb.width * .5 + 30), b[1] - rb.height * .5 - 18];
+          await play(el, [{ transform: tf(p, 1.3, rot), easing: 'cubic-bezier(.2,.8,.4,1)' }, { transform: tf(back, 1.4, rot - s * 80), offset: .6, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: tf(q, 1.3, rot + s * 30) }], { duration: hard ? 360 : 270 });
+          p = q; rot += s * 30;
+        }
+        buzz(hard ? 55 : 30); knockSeat(to, [s, .15], hard ? 26 : 16, hard ? 9 : 6); shakeTable(hard ? 6 : 3); powAt(p, size * (hard ? 1.9 : 1.4));
+        await play(el, [{ transform: tf(p, 1.3, rot) }, { transform: tf([p[0] + s * 4, p[1] + 2], 1.5, rot), offset: .45 }, { transform: tf(p, 1.3, rot) }], { duration: hard ? 120 : 85 });
+      }
+      seeStars(b, rb);
+      const s = side;   // the last slap came from this side: it flies off the other way
+      await play(el, [{ transform: tf(p, 1.3, rot), opacity: 1, easing: 'cubic-bezier(.15,.75,.4,1)' }, { transform: tf([p[0] + s * 70, p[1] - 90], 1.1, rot + s * 400), opacity: 1, offset: .5, easing: 'cubic-bezier(.55,0,.9,.55)' },
+        { transform: tf([p[0] + s * 120, p[1] + 60], .9, rot + s * 800), opacity: 0 }], { duration: 900 });
+      el.remove();
+      await wait(800);
+    },
+    async chilli({ to, x, a, b, rb }) {
+      const size = clampTo(rb.width * .5, 44, 62), el = icon(x, size);
+      await hurl(el, a, b, { spin: 300, grow: 1.25, ms: 380 });
+      knockSeat(to, [0, 1], 5, 0);
+      play(el, [{ transform: tf(b, 1.25, 300), opacity: 1 }, { transform: tf(b, 1.4, 290), opacity: 1, offset: .3 }, { transform: tf(b, .2, 340), opacity: 0 }], { duration: 420 }).then(() => el.remove());   // down the hatch
+      await wait(300);
+      buzz([25, 50, 25, 50, 25, 50, 25, 50, 40]);
+      cover('hot', b, rb, 2700, 3); shiverSeat(to, 2400);
+      for (let i = 0; i < 16; i++) {   // flames along the top of the seat
+        const f = bit('flame', {}, '', 6000), p = [rnd(rb.left + 8, rb.right - 8), rb.top + 5], sw = rnd(-6, 6), s = rnd(.8, 1.5);
+        play(f, [{ transform: tf(p, .3, 0), opacity: 0 }, { transform: tf([p[0] + sw, p[1] - 14], s, sw), opacity: 1, offset: .3 }, { transform: tf([p[0] - sw, p[1] - 26], s * .9, -sw), opacity: .9, offset: .65 }, { transform: tf([p[0], p[1] - 40], .3, 0), opacity: 0 }],
+          { duration: rnd(500, 750), delay: rnd(0, 1900) }).then(() => f.remove());
+      }
+      [-1, 1].forEach((s) => {   // steam out of both ears
+        for (let i = 0; i < 5; i++) {
+          const pf = bit('puff', {}, '', 6000), p = [s > 0 ? rb.right - 2 : rb.left + 2, b[1] - rb.height * .15];
+          play(pf, [{ transform: tf(p, .3, 0), opacity: 0 }, { transform: tf([p[0] + s * 22, p[1] - 4], .9, 0), opacity: .95, offset: .3 }, { transform: tf([p[0] + s * 52, p[1] - 20], 1.7, 0), opacity: 0 }], { duration: 620, delay: 150 + i * 380, easing: 'ease-out' }).then(() => pf.remove());
+        }
+      });
+      burst(8, () => bit('drop'), [b[0], rb.top + 4], [.1, .9], [24, 54], [40, 80], [500, 800], [-60, 60], [.6, .4]);   // sweat
+      await wait(2500);
+      wisps('puff smoke', 5, () => [rnd(rb.left + 10, rb.right - 10), rb.top], { span: 500, rise: [40, 70] });
+      await wait(1400);
+    },
+    async garland({ to, x, a, b, rb }) {
+      const size = clampTo(rb.width * .75, 56, 86), el = icon(x, size, '', 9000);
+      const over = [b[0], b[1] - rb.height * .9 - 22];
+      await loft(el, a, over, { ms: 900, lift: 70, s1: 1.25, r0: -25, r1: 6 });
+      const sq = (p, sx, sy, r) => `translate(${p[0]}px, ${p[1]}px) scale(${sx}, ${sy}) rotate(${r}deg)`;
+      await play(el, [{ transform: sq(over, 1.25, 1.25, 6), easing: 'cubic-bezier(.5,0,.8,.5)' }, { transform: sq([b[0], b[1] + 4], 1.12, .9, 0), offset: .55, easing: 'ease-out' }, { transform: sq([b[0], b[1] - 6], .98, 1.04, -3), offset: .78 }, { transform: sq(b, 1, 1, 0) }], { duration: 520 });
+      buzz(20); hopSeat(to); cover('glow', b, rb, 4300, 6);
+      shower(16, () => bit('petal', {}, '', 9000), rb, { span: 2600 });
+      sparkle(8, rb, 3200);
+      await linger(el, b, 4300);
+    },
+    async ponnada({ to, x, a, b, rb }) {
+      const size = clampTo(rb.width * .8, 60, 94), el = icon(x, size, '', 9000);
+      const over = [b[0], rb.top - size * .35];
+      await loft(el, a, over, { ms: 850, lift: 60, s0: .4, s1: 1.2, r0: -40, r1: 0 });
+      const sq = (p, sx, sy) => `translate(${p[0]}px, ${p[1]}px) scale(${sx}, ${sy}) rotate(0deg)`;
+      // shaken out wide, then laid over the shoulders
+      await play(el, [{ transform: sq(over, 1.2, 1.2) }, { transform: sq([over[0], over[1] - 8], 1.6, .85), offset: .35, easing: 'ease-in' }, { transform: sq(b, .95, 1.18), offset: .72, easing: 'ease-out' }, { transform: sq(b, 1, 1) }], { duration: 620, easing: 'ease-out' });
+      buzz(20); hopSeat(to); cover('glow', b, rb, 4300, 6);
+      sparkle(14, rb, 3400);
+      await linger(el, b, 4300, 1, 1.5);
+    },
+    async crown({ to, x, a, b, rb }) {
+      const size = clampTo(rb.width * .45, 40, 62), el = icon(x, size, '', 9000);
+      const top = [b[0], rb.top - size * .26], high = onScreen([b[0], rb.top - size * 1.5 - 24]), R = size * 3.2;
+      await loft(el, a, high, { ms: 800, lift: 50, s1: 1.3, r0: -30, r1: 0 });
+      const rays = bit('rays', { width: `${R}px`, height: `${R}px`, margin: `${-R / 2}px 0 0 ${-R / 2}px` }, '', 9000);   // light behind it, turning
+      play(rays, [{ transform: tf(high, .2, 0), opacity: 0 }, { transform: tf(high, 1, 40), opacity: .9, offset: .12 }, { transform: tf(high, 1, 90), opacity: .9, offset: .22 }, { transform: tf(top, 1.1, 260), opacity: .65, offset: .6 }, { transform: tf(top, 1.25, 440), opacity: 0 }], { duration: 4600 }).then(() => rays.remove());
+      await wait(420);   // hangs in the light for a moment
+      setTimeout(() => { buzz(25); knockSeat(to, [0, 1], 6, 0); sparkle(8, rb, 300, 6); }, 280);
+      const sq = (p, sx, sy) => `translate(${p[0]}px, ${p[1]}px) scale(${sx}, ${sy}) rotate(0deg)`;
+      await play(el, [{ transform: sq(high, 1.3, 1.3), easing: 'cubic-bezier(.6,0,1,.6)' }, { transform: sq([top[0], top[1] + 3], 1.25, .85), offset: .4, easing: 'cubic-bezier(.1,.7,.4,1)' }, { transform: sq([top[0], top[1] - 14], 1.05, 1.12), offset: .6, easing: 'cubic-bezier(.6,0,1,.6)' },
+        { transform: sq(top, 1.12, .95), offset: .78, easing: 'ease-out' }, { transform: sq([top[0], top[1] - 5], 1.1, 1.1), offset: .89, easing: 'ease-in' }, { transform: sq(top, 1.1, 1.1) }], { duration: 700 });
+      cover('glow', b, rb, 3800, 6);
+      sparkle(14, rb, 3000);
+      await linger(el, top, 3800, 1.1, 2);
+    },
+    async clap({ to, x, a, b, rb }) {
+      const size = clampTo(rb.width * .5, 44, 64), el = icon(x, size, '', 7000), spot = [b[0], rb.top - size * .3], beats = 7, beat = 190;
+      await loft(el, a, spot, { ms: 650, lift: 50, s1: 1.1, r0: 0, r1: 0 });
+      // more hands join in on either side
+      const hands = [[el, spot, 1.1, 0]];
+      [-1, 1].forEach((s) => {
+        const h = icon(x, size * .78, '', 7000), p = [b[0] + s * (rb.width * .5 + size * .18), b[1] - rb.height * .15];
+        play(h, [{ transform: tf(p, 0, s * 25), opacity: 0 }, { transform: tf(p, 1, s * 12), opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
+        hands.push([h, p, 1, s * 12]);
+      });
+      await wait(200);
+      buzz(Array.from({ length: beats * 2 - 1 }, (_, i) => (i % 2 ? beat - 18 : 18)));
+      hopSeat(to, 6, 4);
+      shower(22, (i) => bit('confetti', { background: ['#F4A23C', '#FBF6E9', '#D9A93A', '#C2394A', '#6FB53A', '#4FA3E0'][i % 6] }, '', 7000), rb, { over: 70, span: 1300, ms: [1300, 2100], spread: .8 });
+      for (let k = 0; k < beats; k++) {
+        hands.forEach(([h, p, s, r], j) => {
+          play(h, [{ transform: tf(p, s, r) }, { transform: tf(p, s * 1.32, r), offset: .35, easing: 'ease-out' }, { transform: tf(p, s, r) }], { duration: beat - 20, delay: j * 30 });
+          burst(3, () => bit('tick'), [p[0], p[1] - size * .3], [.2, .8], [16, 30], [0, 6], [260, 360], [0, 0], [1, .6]);
+        });
+        await wait(beat);
+      }
+      await Promise.all(hands.map(([h, p, s, r]) => play(h, [{ transform: tf(p, s, r), opacity: 1 }, { transform: tf([p[0], p[1] - 10], s * 1.1, r), opacity: 0 }], { duration: 350 }).then(() => h.remove())));
+      await wait(900);
+    },
+    async payasam({ to, x, a, b, rb }) {
+      const size = clampTo(rb.width * .45, 42, 62), el = icon(x, size, '', 9000), spot = [b[0], rb.top - size * .3];
+      await loft(el, a, [spot[0], spot[1] - 18], { ms: 950, lift: 40, s1: 1.15, r0: 0, r1: 0 });   // carried in level: not a drop spilled
+      const sq = (p, sx, sy) => `translate(${p[0]}px, ${p[1]}px) scale(${sx}, ${sy}) rotate(0deg)`;
+      await play(el, [{ transform: sq([spot[0], spot[1] - 18], 1.15, 1.15), easing: 'ease-in' }, { transform: sq(spot, 1.2, 1), offset: .5, easing: 'ease-out' }, { transform: sq([spot[0], spot[1] - 4], 1.1, 1.15), offset: .75 }, { transform: sq(spot, 1.1, 1.1) }], { duration: 300 });
+      buzz(15); cover('glow', b, rb, 4200, 6);
+      setTimeout(() => hopSeat(to, 5, 3), 500);
+      wisps('puff steam', 10, () => [spot[0] + rnd(-size * .2, size * .2), spot[1] - size * .35], { span: 3200, rise: [30, 54], drift: 8 });
+      for (let i = 0; i < 5; i++) {   // they love it
+        const h = bit('heart', {}, '♥', 9000), p = [b[0] + rnd(-rb.width * .4, rb.width * .4), rb.top + 4], sw = rnd(8, 16) * (i % 2 ? 1 : -1);
+        play(h, [{ transform: tf(p, .2, 0), opacity: 0 }, { transform: tf([p[0] + sw, p[1] - 22], 1, sw), opacity: 1, offset: .3 }, { transform: tf([p[0] - sw, p[1] - 46], 1.1, -sw), opacity: .9, offset: .7 }, { transform: tf([p[0], p[1] - 66], .9, 0), opacity: 0 }],
+          { duration: 1500, delay: 500 + i * 480 }).then(() => h.remove());
+      }
+      await linger(el, spot, 4200, 1.1, 1.5);
+    },
+    async fireworks({ to, x, a, b, rb }) {
+      const COLS = ['#F4A23C', '#FBF6E9', '#F4C542', '#E8506A', '#7ED957', '#5BB8F0', '#C89BFF'];
+      const pts = [[b[0], rb.top - 56], [b[0] - rb.width * .5, rb.top - 26], [b[0] + rb.width * .5, rb.top - 36], [b[0] + rb.width * .1, rb.top - 78]].map((p) => onScreen(p, 44));
+      const shell = async (p, k) => {
+        await wait(k * 330);
+        const col = COLS[(k * 2 + 1) % COLS.length], deg = Math.atan2(p[1] - a[1], p[0] - a[0]) * 180 / Math.PI + 90, rk = bit('rocket', { background: `linear-gradient(${col}, rgba(255,255,255,0))` }, '', 6000);
+        await play(rk, [{ transform: tf(a, .6, deg), opacity: 0 }, { transform: tf(a, 1, deg), opacity: 1, offset: .1 }, { transform: tf(p, 1, deg), opacity: 1 }], { duration: 430, easing: 'cubic-bezier(.2,.7,.4,1)' });
+        rk.remove();
+        buzz(25); ringAt(p, 46);
+        if (!k) { const pic = icon(x, clampTo(rb.width, 80, 130), '', 6000); play(pic, [{ transform: tf(p, .15, 0), opacity: 1, easing: 'ease-out' }, { transform: tf(p, 1.25, 20), opacity: .95, offset: .45 }, { transform: tf([p[0], p[1] + 10], 1.45, 30), opacity: 0 }], { duration: 950 }).then(() => pic.remove()); cover('glow', b, rb, 1900, 6); hopSeat(to, 6, 2); }
+        const n = k ? 16 : 22, R = Math.max(46, rb.width * (k ? .5 : .7));
+        for (let i = 0; i < n; i++) {   // an outer ring that droops as it dies, and a tighter inner one
+          const c = COLS[(i + k) % COLS.length], ang = -Math.PI * 2 * (i / n);
+          fling(bit('spark', { background: c, boxShadow: `0 0 6px 1px ${c}` }, '', 6000), p, ang, R * rnd(.85, 1.05), rnd(16, 34), rnd(800, 1100), 0, 1.1, .3);
+          if (i % 2) fling(bit('spark', { background: '#fff', boxShadow: `0 0 5px 1px ${col}` }, '', 6000), p, ang + .2, R * .5, rnd(8, 18), rnd(600, 800), 0, .8, .2);
+        }
+      };
+      await Promise.all(pts.map(shell));
+      shower(14, () => bit('twinkle', {}, '', 7000), rb, { over: 60, span: 700, ms: [1100, 1700], fall: [50, 100] });   // the glitter coming down
+      await wait(1900);
+    }
+  };
+  async function flyThrow(from, to, item) {
+    const x = RX.throws.find((t) => t.id === item), ra = seatBox(from), rb = seatBox(to), run = THROW_FX[item];
+    if (!x || !ra || !rb || !run) return;
+    const a = centre(ra), b = centre(rb);
+    await run({ to, x, a, b, rb, d: unit(a, b) });
   }
   function showSticker(from, id) {
     const s = RX.stickers.find((x) => x.id === id), r = seatBox(from);

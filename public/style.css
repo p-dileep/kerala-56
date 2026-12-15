@@ -84,7 +84,7 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 @media (min-width: 1180px) {
   #lobby { grid-template-columns: minmax(270px, 1.1fr) minmax(480px, 2fr) minmax(300px, 1fr); justify-content: stretch; justify-items: stretch; align-content: start; align-items: start;
     column-gap: clamp(28px, 3.2vw, 64px); row-gap: 14px; padding: 20px max(40px, calc((100vw - 1680px) / 2)) 40px; }
-  .lobby-card { display: contents; }
+  #lobby > .lobby-card { display: contents; }   /* the lobby's card only: the account screen's card keeps its column */
   .lobby-top { grid-column: 1 / -1; margin: 0; }
   .lobby-intro { display: grid; gap: 18px; align-content: start; min-width: 0; grid-template-columns: minmax(0, 1fr); }
   .lobby-intro .wordmark { flex-wrap: wrap; row-gap: 10px; } .lobby-intro .wordmark .num { font-size: 150px; }

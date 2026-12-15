@@ -183,7 +183,7 @@
     if (!board) { $('accountPage').innerHTML = `${head}<p class="hint">${T('Loading…')}</p>`; $('acctBack').onclick = leaveAccount; return; }
     const keep = (r) => !boardActive || r.active || (account && r.id === account.id);
     const pct = (r) => (r.hands ? Math.round(100 * r.hands_won / r.hands) : 0);
-    const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm">${esc(r.name)}</td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td>${folCell(r.id)}</tr>`).join('');
+    const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${esc(r.name)}</button></td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td>${folCell(r.id)}</tr>`).join('');
     const table = (list, prov) => `<table class="board"><thead><tr><th class="rk">${prov ? '' : '#'}</th><th class="nm">${T('Player')}</th><th class="rt">${T('Rating')}</th><th>${T('Hands')}</th><th>${T('Won')}</th>${followsOn && account ? '<th></th>' : ''}</tr></thead><tbody>${rows(list, prov)}</tbody></table>`;
     const ranked = board.ranked.filter(keep), fresh = board.fresh.filter(keep);
     const mine = account ? ranked.findIndex((r) => r.id === account.id) : -1;
@@ -211,7 +211,7 @@
     if (!board) { el.innerHTML = ''; return; }
     const ranked = board.ranked.filter((r) => r.active || (account && r.id === account.id)), top = ranked.slice(0, 10);
     const mine = account ? ranked.findIndex((r) => r.id === account.id) : -1;
-    const row = (r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${i + 1}</td><td class="nm">${esc(r.name)}</td><td class="rt">${r.rating}</td></tr>`;
+    const row = (r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${esc(r.name)}</button></td><td class="rt">${r.rating}</td></tr>`;
     const myLine = !account ? T('Sign in to get a rating and a place here.') : mine >= 0 ? T('You are #{0} of {1}.', mine + 1, ranked.length)
       : account.hands < board.minHands ? T('You have played {0} of the {1} hands needed for a rank.', account.hands, board.minHands) : '';
     const fresh = board.fresh.filter((r) => r.active).length;
@@ -240,7 +240,7 @@
   const folCell = (id) => (!followsOn || !account ? '' : `<td class="fc">${id === account.id ? '' : folBtn(id, iFollow(id))}</td>`);
   const goBtns = (p) => (!p.online || !p.code ? '' : `${p.free && p.seated ? `<button type="button" class="btn small primary" data-fol="join" data-code="${esc(p.code)}">${T('Join')}</button>` : ''}<button type="button" class="btn small" data-fol="watch" data-code="${esc(p.code)}">${T('Watch')}</button>`);
   const folRow = (p, full) => `<div class="fol-row${p.online ? ' on' : ''}"><span class="dot" aria-hidden="true"></span>
-      <span class="who"><b>${esc(p.name)}</b>${p.friend ? ` <em>${T('Friend')}</em>` : ''}${full ? ` <i>${p.rating}${p.provisional ? '?' : ''}</i>` : ''}<small>${whereText(p)}</small></span>
+      <span class="who"><b><button type="button" class="namebtn" data-prof="${p.id}">${esc(p.name)}</button></b>${p.friend ? ` <em>${T('Friend')}</em>` : ''}${full ? ` <i>${p.rating}${p.provisional ? '?' : ''}</i>` : ''}<small>${whereText(p)}</small></span>
       <span class="acts">${goBtns(p)}${full ? folBtn(p.id, true) : ''}</span></div>`;
   function sideFriends() {
     if (!followsOn || !account || !follow) return '';
@@ -253,7 +253,7 @@
     const el = $('findOut');
     if (!el) return;
     el.innerHTML = !found || findText.trim().length < 2 ? '' : !found.list.length ? `<p class="hint">${T('No player by that name.')}</p>`
-      : found.list.map((p) => `<div class="fol-row"><span class="who"><b>${esc(p.name)}</b>${p.followsMe ? ` <em>${T('Follows you')}</em>` : ''} <i>${p.rating}${p.provisional ? '?' : ''}</i></span><span class="acts">${folBtn(p.id, p.following)}</span></div>`).join('');
+      : found.list.map((p) => `<div class="fol-row"><span class="who"><b><button type="button" class="namebtn" data-prof="${p.id}">${esc(p.name)}</button></b>${p.followsMe ? ` <em>${T('Follows you')}</em>` : ''} <i>${p.rating}${p.provisional ? '?' : ''}</i></span><span class="acts">${folBtn(p.id, p.following)}</span></div>`).join('');
   }
   function renderFollowing() {
     const el = $('folOut');
@@ -303,12 +303,59 @@
     const b = e.target.closest('[data-fol]');
     if (!b) return;
     const { fol, id, on, code } = b.dataset;
+    if ((fol === 'watch' || fol === 'join') && $('modal').dataset.kind === 'profile') closeModal();
     if (fol === 'open') openFriends();
     else if (fol === 'set') socket.emit('follow', { id: Number(id), on: !!on });
     else if (fol === 'watch') socket.emit('joinRoom', { code, name: myName(), watch: true });
     else if (fol === 'join' && needName()) pickTeam(T('Table {0}', code), (team) => socket.emit('joinRoom', { code, name: myName(), team }));
   });
   $('friendsBtn').onclick = openFriends;
+
+  // ---- Profile card: tap a registered player's name (leaderboard, friends, search, the tick on a seat).
+  // The record comes from the server (accounts.profile); the title, spirit card, bidding style and badges
+  // are worked out here from that record, for fun.
+  const TITLES = [[1250, 'Thampuran', 'Lord of the table'], [1150, 'Ashaan', 'Master'], [1050, 'Vidagdhan', 'Sharp hand'], [950, 'Kalikkaran', 'Player'], [0, 'Kunukku collector', 'Wears the earrings with pride']];
+  const SPIRIT = { J: 'Leads from the front.', 9: 'Quiet, and worth more than it looks.', A: 'Turns up when it matters.', 10: 'Carries the points home.', K: 'Looks grand, takes little.', Q: 'Keeps everyone guessing.' };
+  const pct100 = (a, b) => (b ? Math.round(100 * a / b) : 0);
+  function profileHtml(p) {
+    const mine = account && account.id === p.id, bidRate = pct100(p.bids, p.hands), made = pct100(p.bids_made, p.bids), won = pct100(p.hands_won, p.hands), mwon = pct100(p.matches_won, p.matches);
+    const title = p.hands < p.minHands ? ['Puthumukham', 'New face'] : TITLES.find((t) => p.rating >= t[0]).slice(1);
+    const ranks = Object.keys(SPIRIT), suits = ['S', 'H', 'D', 'C'], sign = { S: '♠', H: '♥', D: '♦', C: '♣' };
+    const r = ranks[(p.id * 7 + 3) % 6], su = suits[(p.id * 5 + 1) % 4];
+    const style = p.hands < 10 ? '' : bidRate < 12 ? 'Waits for the perfect hand' : bidRate < 22 ? 'Picks the moment' : bidRate < 32 ? 'Likes to call' : 'Calls on anything';
+    const badges = [
+      [p.hands >= 1000, '🏔️', 'Thousand hands'], [p.hands >= 500 && p.hands < 1000, '🏃', '500 hands'], [p.hands >= 100 && p.hands < 500, '💯', '100 hands'],
+      [p.bids >= 20 && made >= 75, '🎯', 'Sure shot: makes 3 of every 4 contracts'], [p.matches >= 5 && mwon >= 60, '🏆', 'Closer: wins most matches'],
+      [p.hands >= 50 && won >= 55, '🔥', 'Hot hand: wins more hands than most'], [p.hands >= 30 && bidRate >= 35, '🦁', 'Daredevil: calls on one hand in three'],
+      [p.hands >= 30 && bidRate < 10, '🐢', 'Patient: rarely calls'], [p.rank === 1, '👑', 'Top of the leaderboard']
+    ].filter((b) => b[0]);
+    const tile = (v, k) => `<div class="pf-tile"><b>${v}</b><span>${T(k)}</span></div>`;
+    const diff = account && !mine && !p.provisional && !account.provisional ? p.rating - account.rating : null;
+    const pr = p.presence;
+    return `<div class="pf">
+      <div class="pf-head"><div class="pf-card ${su === 'H' || su === 'D' ? 'red' : ''}"><b>${r}</b><span>${sign[su]}</span></div>
+        <div><h3>${esc(p.name)}${mine ? ` <em>(${T('you')})</em>` : ''}</h3><p class="pf-title">${T(title[0])} · ${T(title[1])}</p>
+        ${p.since ? `<p class="pf-sub">${T('Playing since {0}', new Date(p.since).toLocaleDateString(document.documentElement.lang === 'ml' ? 'ml-IN' : 'en-GB', { month: 'long', year: 'numeric' }))}</p>` : ''}</div></div>
+      <div class="pf-tiles">${tile(`${p.rating}${p.provisional ? '?' : ''}`, 'Rating')}${tile(p.rank ? `#${p.rank}` : '–', 'Rank')}${tile(p.hands, 'Hands')}${tile(`${won}%`, 'Hands won')}${tile(p.bids ? `${made}%` : '–', 'Contracts made')}${tile(p.matches ? `${p.matches_won}/${p.matches}` : '–', 'Matches won')}</div>
+      ${p.provisional ? `<p class="pf-sub">${T('{0} more hands for a settled rating and a rank.', p.minHands - p.hands)}</p>` : ''}
+      ${diff === null ? '' : `<p class="pf-sub">${diff === 0 ? T('Level with you on rating.') : diff > 0 ? T('{0} rating points above you.', diff) : T('{0} rating points below you.', -diff)}</p>`}
+      <p class="pf-h">${T('Spirit card')}: <b class="${su === 'H' || su === 'D' ? 'red' : ''}">${r}${sign[su]}</b> ${T(SPIRIT[r])}</p>
+      ${style ? `<p class="pf-h">${T('Bidding style')}: ${T(style)}</p><div class="pf-meter" title="${bidRate}%"><i style="left:${Math.min(96, bidRate * 2.2)}%"></i></div><div class="pf-ends"><span>${T('Cautious')}</span><span>${T('Daring')}</span></div>` : ''}
+      <p class="pf-h">${T('Badges')}</p>
+      ${badges.length ? `<ul class="pf-badges">${badges.map((b) => `<li><span>${b[1]}</span>${T(b[2])}</li>`).join('')}</ul>` : `<p class="pf-sub">${T('No badges yet. They come with hands played.')}</p>`}
+      ${pr ? `<p class="pf-sub"><span class="pf-dot${pr.online ? ' on' : ''}"></span>${whereText(pr)}</p>` : ''}
+      <div class="row pf-acts">${p.canFollow ? `${p.followsMe ? `<em class="pf-fm">${T(p.following ? 'Friend' : 'Follows you')}</em>` : ''}${pr ? goBtns(pr) : ''}${folBtn(p.id, p.following)}` : ''}
+        ${!account && followsOn ? `<em class="pf-fm">${T('Sign in to follow players.')}</em>` : ''}<button type="button" class="btn" data-close>${T('Close')}</button></div></div>`;
+  }
+  let profOpen = null;
+  socket.on('profile', (p) => { if (!p) return; profOpen = p.id; openModal(profileHtml(p), true, 'profile'); });
+  socket.on('followed', ({ id }) => { if (profOpen === id && $('modal').dataset.kind === 'profile' && !$('modal').classList.contains('hidden')) socket.emit('profile', { id }); });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-prof]');
+    if (!b) return;
+    const busy = !$('modal').classList.contains('hidden') && $('modal').dataset.kind !== 'profile';   // a game pop-up is up: leave it
+    if (!busy) socket.emit('profile', { id: Number(b.dataset.prof) });
+  });
   function openBoard() {
     acctView = 'board';
     if (location.hash !== '#leaderboard') { history.pushState(null, '', '#leaderboard'); acctPushed = true; }
@@ -527,7 +574,7 @@
         <p class="tip">${T('Tap a player to throw something at them.')}</p>
         <label><input type="checkbox" id="rxMute"${rxMuted() ? ' checked' : ''}> ${T('Mute throws')}</label>
         <label><input type="checkbox" id="rxSound"${sndMuted() ? ' checked' : ''}> ${T('Mute sounds')}</label>`
-      : `<h4 class="who">${T('Throw at: {0}', esc(room.seats[rxTarget].name))}</h4>
+      : `<h4 class="who">${T('Throw at: {0}', esc(room.seats[rxTarget].name))}${room.seats[rxTarget].pid ? ` <button type="button" class="btn small" data-prof="${room.seats[rxTarget].pid}">${T('Profile')}</button>` : ''}</h4>
         <h4>${T('For a bad play')}</h4><div class="row bad">${row('bad')}</div>
         <h4>${T('For a good play')}</h4><div class="row good">${row('good')}</div>`;
     if (wait) setTimeout(() => { if (!$('reactPanel').classList.contains('hidden')) renderReactPanel(); }, RX_WAIT - (Date.now() - rxSentAt) + 50);
@@ -1596,7 +1643,7 @@
         if (s.kind === 'human' && !isMe && (host || seated))
           actions += `<button class="btn small ghost" data-kick="${s.seat}">${g ? T('Replace with bot') : T('Remove')}</button>`;
         body = `${s.kunukku || shedding.has(s.seat) ? `<span class="kunukku" title="${T(KUNUKKU_TIP)}">${KUNUKKU}</span>` : ''}${g && g.phase === 'playing' && !firstLead ? `<span class="cnt" title="${T('Cards in hand')}">${g.handCounts[s.seat]}</span>` : ''}${toks.length ? `<div class="toks">${toks.join('')}</div>` : ''}
-          <div class="nm">${anyBot ? T('Any bot') : esc(nameOf(s.seat))}${s.verified ? ` <span class="tick" title="${T('Registered player')}">✓</span>` : ''}${g && s.tuned ? ` <svg viewBox="0 0 16 16" width=".85em" height=".85em" fill="currentColor" style="vertical-align:-.08em"><title>${T('Bids with numbers tuned on human play')}</title><circle cx="8" cy="5" r="3.2"/><path d="M2 15c0-3.6 2.7-5.6 6-5.6s6 2 6 5.6z"/></svg>` : ''}</div>${meta.length ? `<div class="meta">${meta.join(' ')}</div>` : ''}
+          <div class="nm">${anyBot ? T('Any bot') : esc(nameOf(s.seat))}${s.verified ? (s.pid ? ` <button type="button" class="tick" data-prof="${s.pid}" title="${T('Profile')}" aria-label="${T('Profile')}">✓</button>` : ` <span class="tick" title="${T('Registered player')}">✓</span>`) : ''}${g && s.tuned ? ` <svg viewBox="0 0 16 16" width=".85em" height=".85em" fill="currentColor" style="vertical-align:-.08em"><title>${T('Bids with numbers tuned on human play')}</title><circle cx="8" cy="5" r="3.2"/><path d="M2 15c0-3.6 2.7-5.6 6-5.6s6 2 6 5.6z"/></svg>` : ''}</div>${meta.length ? `<div class="meta">${meta.join(' ')}</div>` : ''}
           ${actions ? `<div class="seat-actions">${actions}</div>` : ''}`;
       }
       return `<div class="${cls.join(' ')}" data-seat="${s.seat}" style="left:${x}%;top:${y}%" title="${teamName(s.team)}">${said}${stack}${body}</div>`;

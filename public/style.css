@@ -26,6 +26,7 @@
   --mat-edge:
     inset 0 0 0 7px #7A2026, inset 0 0 0 10px var(--kasavu), inset 0 0 0 14px #7A2026,
     inset 0 0 60px rgba(60,35,10,.45), 0 24px 60px rgba(0,0,0,.45);
+  --on-accent: var(--ink); --accent-hi: #DDAA3F;   /* text on a gold (accent) button, and that button under the pointer */
   --mat-ink: var(--ink);     /* text on the mat, and what stands out on it: red suits, the two team names, the 4-colour suits */
   --mat-red: #c4161c; --mat-black: #111;
   --mat-t0: #7a5200; --mat-t1: #7a1420;
@@ -53,8 +54,8 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
   padding: .7em 1.2em .55em; border-radius: 999px; cursor: pointer; font-weight: 700; letter-spacing: .01em;
 }
 .btn:hover { border-color: var(--mist); }
-.btn.primary { background: var(--kasavu); color: var(--ink); border-color: var(--kasavu); }
-.btn.primary:hover { background: #DDAA3F; }
+.btn.primary { background: var(--kasavu); color: var(--on-accent); border-color: var(--kasavu); }
+.btn.primary:hover { background: var(--accent-hi); }
 .btn.warn { border-color: rgba(194,57,74,.7); }
 .btn.ghost { background: transparent; }
 .btn.small { padding: .45em .9em .3em; font-size: .9rem; }
@@ -66,6 +67,27 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 .lobby-card { width: min(460px, 100%); display: grid; gap: 18px; }
 .friends-page { display: grid; gap: 14px; align-content: start; }
 .friends-page .hint { margin: 0; } .friends-page #folSignIn { justify-self: start; }
+/* a player's name that opens their profile card */
+.namebtn { all: unset; cursor: pointer; color: inherit; font: inherit; overflow-wrap: anywhere; }
+.namebtn:hover, .namebtn:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; padding: 0 3px; }
+/* the profile card (in the pop-up) */
+.pf { display: grid; gap: 10px; text-align: left; min-width: min(360px, 78vw); }
+.pf-head { display: flex; gap: 14px; align-items: center; }
+.pf-head h3 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; } .pf-head h3 em { font-style: normal; font-size: .9rem; font-weight: 400; opacity: .7; }
+.pf-card { flex: none; width: 58px; height: 80px; border-radius: 8px; background: #fff; border: 1px solid #CDBF9F; box-shadow: 0 3px 8px rgba(0,0,0,.2); display: grid; place-items: center; align-content: center; color: #111; line-height: 1; }
+.pf-card b { font-size: 1.6rem; } .pf-card span { font-size: 1.5rem; } .pf-card.red, .pf .red { color: #c4161c; }
+.pf-title { margin: 2px 0 0; font-weight: 700; color: var(--pai-dark); } .pf-sub { margin: 0; font-size: .9rem; opacity: .8; }
+.pf-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pf-tile { display: grid; gap: 2px; padding: 9px 6px 7px; border-radius: 10px; border: 1px solid #CDBF9F; text-align: center; }
+.pf-tile b { font-size: 1.25rem; font-variant-numeric: tabular-nums; } .pf-tile span { font-size: .74rem; opacity: .75; }
+.pf-h { margin: 4px 0 0; font-weight: 700; } .pf-h b { font-size: 1.05rem; }
+.pf-meter { position: relative; height: 8px; border-radius: 999px; background: linear-gradient(90deg, #7FA98D, #D9A93A, #C2394A); }
+.pf-meter i { position: absolute; top: -4px; width: 6px; height: 16px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
+.pf-ends { display: flex; justify-content: space-between; font-size: .74rem; opacity: .7; margin-top: -6px; }
+.pf-badges { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; } .pf-badges li { display: flex; gap: 8px; align-items: baseline; font-size: .93rem; } .pf-badges span { flex: none; width: 1.4em; text-align: center; }
+.pf-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #9a9a9a; margin-right: 7px; } .pf-dot.on { background: #3FB56F; border-color: #3FB56F; }
+.pf-acts { justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; } .pf-fm { font-style: normal; font-size: .85rem; font-weight: 700; margin-right: auto; color: var(--pai-dark); }
 /* follows: a row per player (the Friends page, and "Online now" under the lobby's leaderboard) */
 .fol-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px 8px; border-bottom: 1px solid rgba(var(--mist-rgb),.18); }
 .fol-row .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(var(--mist-rgb),.5); }
@@ -414,7 +436,7 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 /* the turn reminder (turnNudge): a pulsing banner just above my cards, and the cards I may play bob */
 .hand { position: relative; }
 .hand.nudge::before { content: attr(data-nudge); position: absolute; left: 50%; bottom: 100%; z-index: 6; transform: translate(-50%, -6px);
-  background: var(--kasavu); color: var(--ink); font-weight: 700; padding: 6px 16px 4px; border-radius: 999px; white-space: nowrap;
+  background: var(--kasavu); color: var(--on-accent); font-weight: 700; padding: 6px 16px 4px; border-radius: 999px; white-space: nowrap;
   box-shadow: 0 0 0 3px rgba(251,246,233,.85), 0 6px 16px rgba(0,0,0,.45); pointer-events: none; animation: nudgepulse 1.1s ease-in-out infinite; }
 .hand.nudge .card.legal { animation: nudgebob 1.1s ease-in-out infinite; }
 @keyframes nudgepulse { 50% { transform: translate(-50%, -6px) scale(1.08); } }
@@ -887,7 +909,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
    on <html>). The mat (--mat-bg, --mat-edge) and what is written on it (--mat-ink and friends) change with it. */
 :root[data-theme="aurora"] {
   --kayal: #121738; --kayal-deep: #080B20; --panel-rgb: 12,16,46; --mist: #EDF0FB; --mist-rgb: 190,205,250;
-  --kasavu: #62E0B0; --pai: #A5E8D3; --pai-dark: #3E8F7A; --pai-stripe: #7C8CF0;
+  --kasavu: #62E0B0; --on-accent: #0B2A22; --accent-hi: #86EBC6; --pai: #A5E8D3; --pai-dark: #3E8F7A; --pai-stripe: #7C8CF0;
   --bg:
     radial-gradient(60% 46% at 18% 8%, rgba(64,224,170,.30), transparent 70%),
     radial-gradient(52% 44% at 86% 16%, rgba(150,90,255,.34), transparent 70%),
@@ -906,7 +928,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
 }
 :root[data-theme="noir"] {
   --kayal: #17171A; --kayal-deep: #0A0A0C; --panel-rgb: 22,22,26; --mist: #F0EEE9; --mist-rgb: 215,210,200;
-  --kasavu: #D8C08A; --pai: #BDB5A3; --pai-dark: #6E675A; --pai-stripe: #7D7768; --kumkum: #B3202E;
+  --kasavu: #D9475A; --on-accent: #FFFFFF; --accent-hi: #E66676; --pai: #BDB5A3; --pai-dark: #6E675A; --pai-stripe: #7D7768; --kumkum: #B3202E;
   --bg: radial-gradient(110% 80% at 50% 30%, #2A2A30 0%, #141417 50%, #050506 100%);
   --mat-bg:
     repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
@@ -921,7 +943,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
 }
 :root[data-theme="brahmaputra"] {   /* slate blue, with a table the colour of river sand */
   --kayal: #1B2A3D; --kayal-deep: #0C1420; --panel-rgb: 13,21,33; --mist: #ECF1F7; --mist-rgb: 190,205,222;
-  --kasavu: #D6BD8C; --pai: #A9B9CB; --pai-dark: #5B6B7E; --pai-stripe: #7F92A8;
+  --kasavu: #7DB7E8; --on-accent: #0E2233; --accent-hi: #9CCAF0; --pai: #A9B9CB; --pai-dark: #5B6B7E; --pai-stripe: #7F92A8;
   --bg: radial-gradient(120% 90% at 50% 34%, #24384F 0%, #16222F 48%, #0A111A 100%);
   --mat-bg:
     repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px),
@@ -936,7 +958,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
 }
 :root[data-theme="serpentine"] {   /* deep forest green, with a clay-red table */
   --kayal: #14271F; --kayal-deep: #08120E; --panel-rgb: 9,20,15; --mist: #ECF4EF; --mist-rgb: 188,212,198;
-  --kasavu: #CDB272; --pai: #A8BFAF; --pai-dark: #55705F; --pai-stripe: #7E9686;
+  --kasavu: #D98A66; --on-accent: #2A130B; --accent-hi: #E5A283; --pai: #A8BFAF; --pai-dark: #55705F; --pai-stripe: #7E9686;
   --bg: radial-gradient(120% 90% at 50% 34%, #1E3A2E 0%, #11211A 48%, #060D0A 100%);
   --mat-bg:
     repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px),
@@ -952,7 +974,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
 :root[data-theme="core2"] {   /* a pencil-and-wash drawing of a campus quadrangle behind everything (themes/core2.webp, drawn for this
                                   theme by code, no photo used); a sage-green table like its lawns, a brick rail, sand and sage for the two teams */
   --kayal: #2B2420; --kayal-deep: #171311; --panel-rgb: 30,25,22; --mist: #F5F0E7; --mist-rgb: 222,208,190;
-  --kasavu: #DCC49A; --pai: #DDD3C2; --pai-dark: #7A6C58; --pai-stripe: #B98570;
+  --kasavu: #A9C490; --on-accent: #1D2A16; --accent-hi: #BDD4A7; --pai: #DDD3C2; --pai-dark: #7A6C58; --pai-stripe: #B98570;
   --bg: linear-gradient(rgba(24,20,18,.80) 0%, rgba(24,20,18,.66) 40%, rgba(24,20,18,.74) 72%, rgba(24,20,18,.88) 100%), url(/themes/core2.webp) 50% 40% / cover no-repeat #1C1715;
   --mat-bg:
     repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px),

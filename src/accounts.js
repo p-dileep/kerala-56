@@ -228,8 +228,18 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
     return hit.slice(0, limit).map((rec) => ({ id: rec.id, name: rec.name, rating: Math.round(rec.rating), provisional: rec.hands < NEW_HANDS }));
   }
 
+  // A player's public card: the record, when they registered, and their place among the ranked players
+  // (NEW_HANDS rated hands or more), or no rank yet.
+  function profile(id) {
+    const rec = byId.get(id);
+    if (!rec) return null;
+    const ranked = [...byId.values()].filter((r) => r.hands >= NEW_HANDS).sort((a, b) => b.rating - a.rating || b.hands - a.hands || a.id - b.id);
+    const at = ranked.indexOf(rec);
+    return { ...publicView(rec), since: rec.created_at || null, rank: at < 0 ? null : at + 1, ranked: ranked.length, minHands: NEW_HANDS };
+  }
+
   return {
-    loaded, register, login, resume, refresh, recordHand, checkName, board, search,
+    loaded, register, login, resume, refresh, recordHand, checkName, board, search, profile,
     ready: () => ready,
     isHeld: (name) => byKey.has(nameKey(name)) || heldKeys.has(nameKey(name)),
     get: (id) => (byId.has(id) ? publicView(byId.get(id)) : null)

@@ -178,6 +178,7 @@ function publicSeats(room) {
     tuned: s.kind === 'bot' && Bot.HUMAN_TUNED_BOTS.has(s.name),
     picked: s.kind === 'bot' && !!s.picked,
     verified: s.kind === 'human' && !!s.pid,     // a registered player (name held by the account)
+    pid: s.kind === 'human' ? s.pid || null : null,   // their account id, for the profile card
     kunukku: !!room.kunukku[i]
   }));
 }
@@ -584,6 +585,15 @@ io.on('connection', (socket) => {
     const text = String(q || '').slice(0, 18);
     socket.emit('players', { q: text, list: accounts.search(text, 11).filter((a) => a.id !== pid).slice(0, 10)
       .map((a) => ({ ...a, following: follows.isFollowing(pid, a.id), followsMe: follows.isFollowing(a.id, pid) })) });
+  });
+  // A player's profile card (anyone may look: it is the leaderboard's record with a few more counts).
+  // To a signed-in viewer it also says whether each follows the other, and, if the viewer follows them, where they are.
+  socket.on('profile', ({ id } = {}) => {
+    if (throttle('profAt', 250)) return;
+    const p = accounts.profile(Number(id)), me = socket.data.pid;
+    if (!p) return fail('No such player.');
+    const fo = follows.available() && !!me && me !== p.id, following = fo && follows.isFollowing(me, p.id);
+    socket.emit('profile', { ...p, canFollow: fo, following, followsMe: fo && follows.isFollowing(p.id, me), presence: following ? presenceOf(p.id, me) : null });
   });
   socket.on('follow', async ({ id, on } = {}) => {
     const pid = socket.data.pid;

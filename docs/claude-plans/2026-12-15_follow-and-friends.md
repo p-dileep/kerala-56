@@ -54,3 +54,17 @@ without a restart or a deploy. Locally (no Supabase) follows are kept in `data/l
 
 ## Not in this change
 - Notifications when the site is closed, blocking a follower, an "appear offline" switch.
+
+## Profile card and theme accents (same day)
+- Profile card: a registered player's name opens it (leaderboard page and lobby list, friends rows, search
+  results, the tick on a seat, the throw panel). Server: `accounts.profile(id)` (the record, registered since,
+  rank among ranked players) and socket event `profile`; a seat's view now carries `pid`. Anyone may look; who
+  follows whom is added for a signed-in viewer, and where the player is only if the viewer follows them.
+  The card has Follow / Unfollow and, for a followed player, Join / Watch.
+- For fun, worked out in the browser from the record: a title by rating (Puthumukham under 30 hands, then
+  Kunukku collector, Kalikkaran, Vidagdhan, Ashaan, Thampuran), a "spirit card" fixed by the player's id, a
+  bidding-style meter (calls per hand), and badges (100 / 500 / 1000 hands, Sure shot, Closer, Hot hand,
+  Daredevil, Patient, Top of the leaderboard). Nothing new is stored.
+- Theme accents: each theme has its own accent (`--kasavu`) with `--on-accent` (text on it) and `--accent-hi`
+  (hover), so the lobby's public-table tiles, ratings and highlights are no longer gold in every theme: Aurora
+  mint, Noir crimson, Brahmaputra sky blue, Serpentine clay, Core2 sage. Classic keeps its gold.

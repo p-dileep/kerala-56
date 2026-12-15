@@ -114,6 +114,19 @@ const { makeFollows, MAX_FOLLOWS } = require('../src/follows');
       let off = await gone; while (off.list[0].online) off = await once(c, 'following');
       assert.equal(off.list[0].online, false); assert.equal(off.list[0].code, undefined);
 
+      // profile card: anyone may look; who follows whom only for a signed-in viewer; whereabouts only for a follower
+      c.emit('profile', { id: a.me.id });
+      let pf = await once(c, 'profile');
+      assert.deepEqual([pf.name, pf.hands, pf.rank, pf.provisional, pf.canFollow, pf.following, pf.presence], ['Fol Anu', 0, null, true, true, false, null]);
+      assert.ok(!('pin_hash' in pf) && !('name_key' in pf) && pf.since);
+      await new Promise((r) => setTimeout(r, 300));
+      c.emit('profile', { id: b.me.id }); pf = await once(c, 'profile');
+      assert.equal(pf.following, true); assert.equal(pf.presence.online, false);
+      guest.emit('profile', { id: a.me.id }); pf = await once(guest, 'profile');
+      assert.deepEqual([pf.canFollow, pf.following, pf.followsMe, pf.presence], [false, false, false, null]);
+      await new Promise((r) => setTimeout(r, 300));
+      guest.emit('profile', { id: 99999 }); assert.equal(await once(guest, 'errorMsg'), 'No such player.');
+
       // unfollow
       await new Promise((r) => setTimeout(r, 350));
       c.emit('follow', { id: b.me.id, on: false });

@@ -880,14 +880,14 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
     radial-gradient(70% 50% at 50% 104%, rgba(40,160,220,.24), transparent 70%),
     linear-gradient(#0D1233, #070A1C);
   --mat-bg:
-    radial-gradient(ellipse at 28% 22%, rgba(120,255,200,.30), transparent 52%),
-    radial-gradient(ellipse at 76% 78%, rgba(170,110,255,.36), transparent 55%),
-    repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 2px, transparent 2px 9px),
-    radial-gradient(ellipse at 50% 45%, #1E7673 0%, #185066 58%, #1B2E5A 100%);
+    repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 30% 24%, rgba(255,255,255,.22), transparent 55%),
+    radial-gradient(ellipse at 50% 45%, #9BDCC8 0%, #78C5B0 55%, #58A996 100%);
   --mat-edge:
-    inset 0 0 0 7px #2A1F5C, inset 0 0 0 10px #62E0B0, inset 0 0 0 14px #2A1F5C,
-    inset 0 0 60px rgba(5,10,40,.6), 0 24px 60px rgba(0,0,0,.5), 0 0 70px rgba(98,224,176,.22);
-  --mat-ink: #F2FBF7; --mat-black: #F2FBF7; --mat-red: #FF94A0; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #9CC4FF; --mat-green: #8FE9B0;
+    inset 0 0 0 10px #2A1F5C, inset 0 0 0 11.5px #C9BEFF, inset 0 0 0 13px rgba(20,10,60,.45),
+    inset 0 0 60px rgba(20,60,70,.35), 0 24px 60px rgba(0,0,0,.5), 0 0 70px rgba(98,224,176,.2);
+  --mat-ink: var(--ink); --mat-black: #111; --mat-red: #c4161c; --mat-t0: var(--teamA-dk); --mat-t1: var(--teamB-dk); --mat-blue: #1556B0; --mat-green: #1B7A3A;
   --teamA: #4FD8B4; --teamA-rgb: 79,216,180; --teamA-lt: #9FF0DA; --teamA-dk: #0B6B58; --teamB: #A98BFF; --teamB-rgb: 169,139,255; --teamB-lt: #D2C3FF; --teamB-dk: #4B34A8;
 }
 :root[data-theme="noir"] {
@@ -895,59 +895,60 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --kasavu: #D8C08A; --pai: #BDB5A3; --pai-dark: #6E675A; --pai-stripe: #7D7768; --kumkum: #B3202E;
   --bg: radial-gradient(110% 80% at 50% 30%, #2A2A30 0%, #141417 50%, #050506 100%);
   --mat-bg:
-    repeating-linear-gradient(90deg, rgba(255,255,255,.045) 0 1px, transparent 1px 16px),
-    radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.10), transparent 60%),
-    radial-gradient(ellipse at 50% 45%, #34343A 0%, #222227 60%, #121214 100%);
+    repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.06) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 38%, rgba(255,220,220,.14), transparent 60%),
+    radial-gradient(ellipse at 50% 45%, #9C2A3A 0%, #7C1D2C 55%, #55121D 100%);
   --mat-edge:
-    inset 0 0 0 7px #0B0B0D, inset 0 0 0 9px #B3202E, inset 0 0 0 11px #0B0B0D, inset 0 0 0 14px #BDB5A3,
-    inset 0 0 70px rgba(0,0,0,.7), 0 24px 60px rgba(0,0,0,.65);
-  --mat-ink: #F3EFE6; --mat-black: #F3EFE6; --mat-red: #FF7B86; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #9CC4FF; --mat-green: #8FD9A8;
+    inset 0 0 0 10px #0B0B0D, inset 0 0 0 11.5px #D8C08A, inset 0 0 0 13px rgba(0,0,0,.5),
+    inset 0 0 70px rgba(30,0,6,.55), 0 24px 60px rgba(0,0,0,.65);
+  --mat-ink: #FBF3E6; --mat-black: #FBF3E6; --mat-red: #FFC4C4; --mat-t0: var(--teamA-lt); --mat-t1: #FFD0D5; --mat-blue: #C4DCFF; --mat-green: #C9F0C0;
   --teamA: #C4CAD3; --teamA-rgb: 196,202,211; --teamA-lt: #E6EAF0; --teamA-dk: #4A515C; --teamB: #D1414F; --teamB-rgb: 209,65,79; --teamB-lt: #FF9AA5; --teamB-dk: #8a1420;
 }
-:root[data-theme="brahmaputra"] {   /* slate and river blue, a thin silver line round the table */
+:root[data-theme="brahmaputra"] {   /* slate blue, with a table the colour of river sand */
   --kayal: #1B2A3D; --kayal-deep: #0C1420; --panel-rgb: 13,21,33; --mist: #ECF1F7; --mist-rgb: 190,205,222;
   --kasavu: #D6BD8C; --pai: #A9B9CB; --pai-dark: #5B6B7E; --pai-stripe: #7F92A8;
   --bg: radial-gradient(120% 90% at 50% 34%, #24384F 0%, #16222F 48%, #0A111A 100%);
   --mat-bg:
-    repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.08), transparent 62%),
-    radial-gradient(ellipse at 50% 45%, #34566F 0%, #284660 55%, #1A3147 100%);
+    repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.28), transparent 60%),
+    radial-gradient(ellipse at 50% 45%, #E3D2AE 0%, #D2BC8E 55%, #B99F6E 100%);
   --mat-edge:
-    inset 0 0 0 10px #0F1A27, inset 0 0 0 11.5px #AEB9C6, inset 0 0 0 13px rgba(0,0,0,.4),
-    inset 0 0 70px rgba(4,12,24,.55), 0 24px 60px rgba(0,0,0,.55);
-  --mat-ink: #EEF3F8; --mat-black: #EEF3F8; --mat-red: #F29AA4; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #A9C8F5; --mat-green: #A3DDB8;
+    inset 0 0 0 10px #14263A, inset 0 0 0 11.5px #AEB9C6, inset 0 0 0 13px rgba(10,20,40,.4),
+    inset 0 0 60px rgba(90,60,20,.3), 0 24px 60px rgba(0,0,0,.55);
+  --mat-ink: var(--ink); --mat-black: #111; --mat-red: #c4161c; --mat-t0: var(--teamA-dk); --mat-t1: var(--teamB-dk); --mat-blue: #1556B0; --mat-green: #1B7A3A;
   --teamA: #6FAFE3; --teamA-rgb: 111,175,227; --teamA-lt: #B4D8F7; --teamA-dk: #1F5E96; --teamB: #DDBB84; --teamB-rgb: 221,187,132; --teamB-lt: #F0DDB8; --teamB-dk: #7A5A1E;
 }
-:root[data-theme="serpentine"] {   /* deep forest green, dark wood and a thin brass line */
+:root[data-theme="serpentine"] {   /* deep forest green, with a clay-red table */
   --kayal: #14271F; --kayal-deep: #08120E; --panel-rgb: 9,20,15; --mist: #ECF4EF; --mist-rgb: 188,212,198;
   --kasavu: #CDB272; --pai: #A8BFAF; --pai-dark: #55705F; --pai-stripe: #7E9686;
   --bg: radial-gradient(120% 90% at 50% 34%, #1E3A2E 0%, #11211A 48%, #060D0A 100%);
   --mat-bg:
-    repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px),
     repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.07), transparent 62%),
-    radial-gradient(ellipse at 50% 45%, #2F5E4B 0%, #234A3A 55%, #163428 100%);
+    radial-gradient(ellipse at 50% 38%, rgba(255,235,215,.16), transparent 60%),
+    radial-gradient(ellipse at 50% 45%, #C17A58 0%, #A76044 55%, #7F4430 100%);
   --mat-edge:
-    inset 0 0 0 10px #231A12, inset 0 0 0 11.5px #B89B5E, inset 0 0 0 13px rgba(0,0,0,.4),
-    inset 0 0 70px rgba(2,14,9,.55), 0 24px 60px rgba(0,0,0,.55);
-  --mat-ink: #EEF5F0; --mat-black: #EEF5F0; --mat-red: #F29AA4; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #A9C8F5; --mat-green: #B5E3A6;
+    inset 0 0 0 10px #10231A, inset 0 0 0 11.5px #CDB272, inset 0 0 0 13px rgba(0,0,0,.4),
+    inset 0 0 70px rgba(50,15,5,.45), 0 24px 60px rgba(0,0,0,.55);
+  --mat-ink: #FFF6EA; --mat-black: #FFF6EA; --mat-red: #FFD0C4; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #C9DFFF; --mat-green: #D2F5C4;
   --teamA: #7FC08A; --teamA-rgb: 127,192,138; --teamA-lt: #BDE6C2; --teamA-dk: #256B35; --teamB: #DFB35C; --teamB-rgb: 223,179,92; --teamB-lt: #F3D9A0; --teamB-dk: #7A5510;
 }
 :root[data-theme="core2"] {   /* a pencil-and-wash drawing of a campus quadrangle behind everything (themes/core2.webp, drawn for this
-                                  theme by code, no photo used); dusty brick felt, a slate rail, sand and sage for the two teams */
+                                  theme by code, no photo used); a sage-green table like its lawns, a brick rail, sand and sage for the two teams */
   --kayal: #2B2420; --kayal-deep: #171311; --panel-rgb: 30,25,22; --mist: #F5F0E7; --mist-rgb: 222,208,190;
   --kasavu: #DCC49A; --pai: #DDD3C2; --pai-dark: #7A6C58; --pai-stripe: #B98570;
   --bg: linear-gradient(rgba(24,20,18,.80) 0%, rgba(24,20,18,.66) 40%, rgba(24,20,18,.74) 72%, rgba(24,20,18,.88) 100%), url(/themes/core2.webp) 50% 40% / cover no-repeat #1C1715;
   --mat-bg:
-    repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at 50% 40%, rgba(255,240,225,.07), transparent 62%),
-    radial-gradient(ellipse at 50% 45%, #86604F 0%, #6D4A3D 55%, #4B322A 100%);
+    repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 38%, rgba(255,255,255,.22), transparent 60%),
+    radial-gradient(ellipse at 50% 45%, #B9CCA0 0%, #A3B98A 55%, #86A070 100%);
   --mat-edge:
-    inset 0 0 0 10px #2A2C2B, inset 0 0 0 11.5px #DCC49A, inset 0 0 0 13px rgba(0,0,0,.4),
-    inset 0 0 70px rgba(26,12,6,.5), 0 24px 60px rgba(0,0,0,.6);
-  --mat-ink: #F7EFE2; --mat-black: #F7EFE2; --mat-red: #F5B5AC; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #B9D6FF; --mat-green: #C2EEB4;
+    inset 0 0 0 10px #3A2A22, inset 0 0 0 11.5px #DCC49A, inset 0 0 0 13px rgba(0,0,0,.35),
+    inset 0 0 60px rgba(30,50,20,.3), 0 24px 60px rgba(0,0,0,.6);
+  --mat-ink: var(--ink); --mat-black: #111; --mat-red: #c4161c; --mat-t0: var(--teamA-dk); --mat-t1: var(--teamB-dk); --mat-blue: #1556B0; --mat-green: #1B7A3A;
   --teamA: #DCC49A; --teamA-rgb: 220,196,154; --teamA-lt: #EFE0BF; --teamA-dk: #7A5A1E; --teamB: #93B98C; --teamB-rgb: 147,185,140; --teamB-lt: #C4E0BE; --teamB-dk: #2F6B35;
 }
 /* the 4-colour deck's suits where they are written on the mat */

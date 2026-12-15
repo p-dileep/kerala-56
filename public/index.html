@@ -16,7 +16,7 @@
 </head>
 <body>
 
-<!-- Player account (#account): sign in / register, or the record and replays; also the leaderboard (#leaderboard); filled by app.js -->
+<!-- Player account (#account): sign in / register, or the record and replays; also the leaderboard (#leaderboard) and the follows (#friends); filled by app.js -->
 <main id="account" class="screen hidden">
   <div class="lobby-card" id="accountPage"></div>
 </main>
@@ -24,7 +24,7 @@
 <!-- Lobby -->
 <main id="lobby" class="screen">
   <div class="lobby-card">
-    <div class="lobby-top"><select class="theme-sel" aria-label="Theme" title="Theme" data-t="title aria"><option value="classic" data-t>Classic</option><option value="aurora" data-t>Aurora</option><option value="noir" data-t>Noir</option><option value="brahmaputra" data-t>Brahmaputra</option><option value="serpentine" data-t>Serpentine</option><option value="core2">Core2</option></select><button type="button" id="boardBtn" class="btn small acct-btn" data-t>Leaderboard</button><button type="button" id="acctBtn" class="btn small acct-btn"></button></div>
+    <div class="lobby-top"><select class="theme-sel" aria-label="Theme" title="Theme" data-t="title aria"><option value="classic" data-t>Classic</option><option value="aurora" data-t>Aurora</option><option value="noir" data-t>Noir</option><option value="brahmaputra" data-t>Brahmaputra</option><option value="serpentine" data-t>Serpentine</option><option value="core2">Core2</option></select><button type="button" id="friendsBtn" class="btn small acct-btn hidden" data-t>Friends</button><button type="button" id="boardBtn" class="btn small acct-btn" data-t>Leaderboard</button><button type="button" id="acctBtn" class="btn small acct-btn"></button></div>
     <!-- two groups: one column on phones (style.css restores the old order), side by side on wide screens -->
     <div class="lobby-intro">
     <h1 class="wordmark"><span class="num">56</span><span class="ml">അമ്പത്തിയാറ്</span><button type="button" class="btn small ghost lang-btn" lang="ml">മലയാളം</button></h1>

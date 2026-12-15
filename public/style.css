@@ -64,6 +64,20 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 .screen { height: 100dvh; }
 #lobby { display: grid; place-items: center; padding: 24px; overflow: auto; }
 .lobby-card { width: min(460px, 100%); display: grid; gap: 18px; }
+.friends-page { display: grid; gap: 14px; align-content: start; }
+.friends-page .hint { margin: 0; } .friends-page #folSignIn { justify-self: start; }
+/* follows: a row per player (the Friends page, and "Online now" under the lobby's leaderboard) */
+.fol-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px 8px; border-bottom: 1px solid rgba(var(--mist-rgb),.18); }
+.fol-row .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(var(--mist-rgb),.5); }
+.fol-row.on .dot { background: #5FD38A; border-color: #5FD38A; box-shadow: 0 0 0 3px rgba(95,211,138,.22); }
+.fol-row .who { flex: 1; min-width: 0; color: var(--ivory); overflow-wrap: anywhere; }
+.fol-row .who em { font-style: normal; font-size: .78rem; font-weight: 700; color: var(--kasavu); margin-left: 4px; }
+.fol-row .who i { font-style: normal; font-weight: 700; color: var(--kasavu); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.fol-row .who small { display: block; font-size: .82rem; color: var(--mist); opacity: .8; }
+.fol-row .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.board td.fc { padding-left: 10px; }
+.side-friends { display: grid; gap: 4px; margin-top: 6px; padding-top: 14px; border-top: 1px solid rgba(var(--mist-rgb),.25); }
+.side-friends h2 { margin-bottom: 2px; } .side-friends .btn { margin-top: 10px; }
 /* wide screens: the leaderboard beside the lobby card */
 .lobby-side { display: none; }
 @media (min-width: 1000px) {

@@ -119,8 +119,9 @@
     inp.dataset.acct = account ? account.name : '';
     $('acctBtn').innerHTML = account ? `✓ ${esc(account.name)} · <b>${ratingText(account)}</b>` : T('Sign in');
     $('acctBtn').classList.toggle('in', !!account);
-    if (!$('account').classList.contains('hidden')) (acctView === 'board' ? renderBoard : renderAccountPage)();
+    if (!$('account').classList.contains('hidden')) (acctView === 'board' ? renderBoard : acctView === 'friends' ? renderFriends : renderAccountPage)();
     renderBoardSide();
+    askFollowing();
   }
   // the account page's "How the rating works" (src/accounts.js handDelta: BASE 1000, step 24 then 12, weight 2 from 40)
   const RATING_HOW = [
@@ -182,8 +183,8 @@
     if (!board) { $('accountPage').innerHTML = `${head}<p class="hint">${T('Loading…')}</p>`; $('acctBack').onclick = leaveAccount; return; }
     const keep = (r) => !boardActive || r.active || (account && r.id === account.id);
     const pct = (r) => (r.hands ? Math.round(100 * r.hands_won / r.hands) : 0);
-    const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm">${esc(r.name)}</td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td></tr>`).join('');
-    const table = (list, prov) => `<table class="board"><thead><tr><th class="rk">${prov ? '' : '#'}</th><th class="nm">${T('Player')}</th><th class="rt">${T('Rating')}</th><th>${T('Hands')}</th><th>${T('Won')}</th></tr></thead><tbody>${rows(list, prov)}</tbody></table>`;
+    const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm">${esc(r.name)}</td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td>${folCell(r.id)}</tr>`).join('');
+    const table = (list, prov) => `<table class="board"><thead><tr><th class="rk">${prov ? '' : '#'}</th><th class="nm">${T('Player')}</th><th class="rt">${T('Rating')}</th><th>${T('Hands')}</th><th>${T('Won')}</th>${followsOn && account ? '<th></th>' : ''}</tr></thead><tbody>${rows(list, prov)}</tbody></table>`;
     const ranked = board.ranked.filter(keep), fresh = board.fresh.filter(keep);
     const mine = account ? ranked.findIndex((r) => r.id === account.id) : -1;
     const myLine = !account ? '' : mine >= 0 ? T('You are #{0} of {1}.', mine + 1, ranked.length)
@@ -218,9 +219,96 @@
       ${top.length ? `<table class="board"><tbody>${top.map(row).join('')}${mine >= 10 ? row(ranked[mine], mine) : ''}</tbody></table>` : `<p class="hint">${T('No ranked players yet. A player gets a rank after {0} rated hands.', board.minHands)}</p>`}
       ${myLine ? `<p class="side-note">${myLine}</p>` : ''}
       ${fresh ? `<p class="hint">${T('{0} new players are not ranked yet (rating shown with a ?).', fresh)}</p>` : ''}
-      <button type="button" class="btn small" id="sideBoardBtn">${T('Full leaderboard')}</button>`;
+      <button type="button" class="btn small" id="sideBoardBtn">${T('Full leaderboard')}</button>${sideFriends()}`;
     $('sideBoardBtn').onclick = openBoard;
   }
+
+  // ---- Follows (src/follows.js; as on lichess: follow anyone, no approval; friends when both follow).
+  // Signed-in players only. The lobby shows who is online and where, with Join / Watch; a private table
+  // shows its code only to a friend. `followsOn`: the server has a store for it (else nothing is shown).
+  let followsOn = false, follow = null, found = null, findText = '', folAskedFor = null;
+  const iFollow = (id) => !!(follow && follow.list.some((p) => p.id === id));
+  function askFollowing() {
+    const id = account ? account.id : null;
+    if (!followsOn || id === folAskedFor) return;
+    folAskedFor = id; follow = null;
+    if (id) socket.emit('following');
+  }
+  const whereText = (p) => (!p.online ? T('Offline') : p.where === 'lobby' ? T('In the lobby')
+    : `${p.where === 'public' ? T('At the {0}-player table', p.players) : T('At a private table')}, ${T(!p.seated ? 'watching' : p.playing ? 'playing' : 'waiting to start')}`);
+  const folBtn = (id, on) => `<button type="button" class="btn small${on ? '' : ' primary'}" data-fol="set" data-id="${id}" data-on="${on ? '' : '1'}">${T(on ? 'Unfollow' : 'Follow')}</button>`;
+  const folCell = (id) => (!followsOn || !account ? '' : `<td class="fc">${id === account.id ? '' : folBtn(id, iFollow(id))}</td>`);
+  const goBtns = (p) => (!p.online || !p.code ? '' : `${p.free && p.seated ? `<button type="button" class="btn small primary" data-fol="join" data-code="${esc(p.code)}">${T('Join')}</button>` : ''}<button type="button" class="btn small" data-fol="watch" data-code="${esc(p.code)}">${T('Watch')}</button>`);
+  const folRow = (p, full) => `<div class="fol-row${p.online ? ' on' : ''}"><span class="dot" aria-hidden="true"></span>
+      <span class="who"><b>${esc(p.name)}</b>${p.friend ? ` <em>${T('Friend')}</em>` : ''}${full ? ` <i>${p.rating}${p.provisional ? '?' : ''}</i>` : ''}<small>${whereText(p)}</small></span>
+      <span class="acts">${goBtns(p)}${full ? folBtn(p.id, true) : ''}</span></div>`;
+  function sideFriends() {
+    if (!followsOn || !account || !follow) return '';
+    const on = follow.list.filter((p) => p.online);
+    return `<div class="side-friends"><h2>${T('Online now')}</h2>
+      ${on.length ? on.slice(0, 8).map((p) => folRow(p, false)).join('') : `<p class="hint">${T(follow.list.length ? 'Nobody you follow is online.' : 'Follow players to see here when they are online.')}</p>`}
+      <button type="button" class="btn small" data-fol="open">${T('Friends')}</button></div>`;
+  }
+  function renderFound() {
+    const el = $('findOut');
+    if (!el) return;
+    el.innerHTML = !found || findText.trim().length < 2 ? '' : !found.list.length ? `<p class="hint">${T('No player by that name.')}</p>`
+      : found.list.map((p) => `<div class="fol-row"><span class="who"><b>${esc(p.name)}</b>${p.followsMe ? ` <em>${T('Follows you')}</em>` : ''} <i>${p.rating}${p.provisional ? '?' : ''}</i></span><span class="acts">${folBtn(p.id, p.following)}</span></div>`).join('');
+  }
+  function renderFollowing() {
+    const el = $('folOut');
+    if (!el) return;
+    el.innerHTML = !follow ? `<p class="hint">${T('Loading…')}</p>` : `${follow.list.length ? follow.list.map((p) => folRow(p, true)).join('')
+      : `<p class="hint">${T('You do not follow anyone yet. Find a player above, or follow from the leaderboard.')}</p>`}
+      ${follow.followers ? `<p class="hint">${follow.followers === 1 ? T('1 player follows you.') : T('{0} players follow you.', follow.followers)}</p>` : ''}`;
+  }
+  // the page (#friends, inside the account screen): the search box is drawn once, the two lists under it are refreshed
+  function renderFriends() {
+    const back = `<button type="button" class="btn small ghost acct-back" id="acctBack">← ${T('Back to the tables')}</button><h2 class="acct-title">${T('Friends')}</h2>`;
+    if (!account) {
+      $('accountPage').innerHTML = `<div class="friends-page">${back}<p class="hint">${T('Sign in to follow players and see when they are online.')}</p><button type="button" class="btn primary" id="folSignIn">${T('Sign in')}</button></div>`;
+      $('folSignIn').onclick = openAccount;
+    } else {
+      $('accountPage').innerHTML = `<div class="friends-page">${back}
+        <p class="hint">${T('Follow a player to see when they are online and join or watch their table. When you both follow each other you are friends, and friends can also find each other at private tables.')}</p>
+        <label class="field"><span>${T('Find a player')}</span><input id="findInput" maxlength="18" autocomplete="off" placeholder="${T('Type a name')}" value="${esc(findText)}"></label>
+        <div id="findOut"></div><h3 class="board-sub">${T('Following')}</h3><div id="folOut"></div></div>`;
+      $('findInput').oninput = (e) => {
+        findText = e.target.value;
+        clearTimeout(renderFriends.t);
+        if (findText.trim().length < 2) { found = null; renderFound(); return; }
+        renderFriends.t = setTimeout(() => socket.emit('findPlayers', { q: findText.trim() }), 300);
+      };
+      renderFound(); renderFollowing();
+    }
+    $('acctBack').onclick = leaveAccount;
+  }
+  function openFriends() {
+    acctView = 'friends';
+    if (location.hash !== '#friends') { history.pushState(null, '', '#friends'); acctPushed = true; }
+    show('account');
+    renderFriends();
+    if (account && followsOn) socket.emit('following');
+  }
+  socket.on('follows', (on) => { followsOn = !!on; folAskedFor = null; $('friendsBtn').classList.toggle('hidden', !followsOn); askFollowing(); renderBoardSide(); });
+  socket.on('following', (f) => {
+    if (follow && f) f.list.filter((p) => p.online && follow.list.some((q) => q.id === p.id && !q.online)).forEach((p) => toast(T('{0} is online', p.name), 3500));
+    follow = f;
+    renderBoardSide(); renderFollowing();
+    if (acctView === 'board' && !$('account').classList.contains('hidden')) renderBoard();
+  });
+  socket.on('players', (p) => { if (p && p.q === findText.trim()) { found = p; renderFound(); } });
+  socket.on('followed', ({ id, on }) => { if (found) found.list.forEach((p) => { if (p.id === id) p.following = on; }); renderFound(); });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fol]');
+    if (!b) return;
+    const { fol, id, on, code } = b.dataset;
+    if (fol === 'open') openFriends();
+    else if (fol === 'set') socket.emit('follow', { id: Number(id), on: !!on });
+    else if (fol === 'watch') socket.emit('joinRoom', { code, name: myName(), watch: true });
+    else if (fol === 'join' && needName()) pickTeam(T('Table {0}', code), (team) => socket.emit('joinRoom', { code, name: myName(), team }));
+  });
+  $('friendsBtn').onclick = openFriends;
   function openBoard() {
     acctView = 'board';
     if (location.hash !== '#leaderboard') { history.pushState(null, '', '#leaderboard'); acctPushed = true; }
@@ -238,6 +326,7 @@
   window.addEventListener('popstate', () => {
     acctPushed = false;
     if (location.hash === '#leaderboard' && !room) openBoard();
+    else if (location.hash === '#friends' && !room) openFriends();
     else if (location.hash === '#account' && !room) openAccount();
     else if (!$('account').classList.contains('hidden')) show('lobby');
   });
@@ -254,6 +343,7 @@
   renderAccount();
   if (location.hash === '#account' && !new URLSearchParams(location.search).get('room')) openAccount();
   if (location.hash === '#leaderboard' && !new URLSearchParams(location.search).get('room')) openBoard();
+  if (location.hash === '#friends' && !new URLSearchParams(location.search).get('room')) openFriends();
 
   // Coach note: a written review of my last 20 hands, made once a day on the owner's laptop (test/coach_facts.js).
   socket.on('coachNote', (n) => showCoachNote(n));

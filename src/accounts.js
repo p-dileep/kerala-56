@@ -218,8 +218,18 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
     };
   }
 
+  // Find players by name for the follow search: names that start with the text first, then names that contain
+  // it; at least 2 characters, at most `limit` rows. Only what this server has loaded (see `remote` above).
+  function search(q, limit = 10) {
+    const k = nameKey(q);
+    if (k.length < 2) return [];
+    const hit = [...byId.values()].filter((rec) => rec.name_key.includes(k));
+    hit.sort((a, b) => (b.name_key.startsWith(k) - a.name_key.startsWith(k)) || a.name_key.localeCompare(b.name_key));
+    return hit.slice(0, limit).map((rec) => ({ id: rec.id, name: rec.name, rating: Math.round(rec.rating), provisional: rec.hands < NEW_HANDS }));
+  }
+
   return {
-    loaded, register, login, resume, refresh, recordHand, checkName, board,
+    loaded, register, login, resume, refresh, recordHand, checkName, board, search,
     ready: () => ready,
     isHeld: (name) => byKey.has(nameKey(name)) || heldKeys.has(nameKey(name)),
     get: (id) => (byId.has(id) ? publicView(byId.get(id)) : null)

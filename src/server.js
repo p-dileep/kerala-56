@@ -8,6 +8,7 @@ const { Server } = require('socket.io');
 const E = require('./engine');
 const Bot = require('./bot');
 const NetPlay = require('./netplay');
+const { makeFollows } = require('./follows');
 const { makeAccounts } = require('./accounts');
 const { personal } = require('./review');
 const { checkReaction } = require('./react');
@@ -91,6 +92,41 @@ function createRoom(hostToken, players = 6, code = null) {
 
 // Two permanent tables everyone can walk into from the lobby.
 const FIXED = [{ code: 'TABLE6', players: 6 }, { code: 'TABLE8', players: 8 }];
+// Follows (src/follows.js): the same stores as the accounts; FOLLOWS_FILE=<file> chooses the local file.
+const follows = makeFollows({
+  url: SUPABASE_URL && SUPABASE_KEY ? SUPABASE_URL : '', key: SUPABASE_KEY,
+  file: process.env.PLAYERS_FILE === 'off' ? '' : process.env.FOLLOWS_FILE || path.join(__dirname, '..', 'data', 'local_follows.json')
+});
+// Where a signed-in player is right now, as `viewer` (one of their followers) may see it: a public table is
+// open to all; a private table's code goes only to a friend (the player follows the viewer back).
+function presenceOf(pid, viewer) {
+  let sock = null;
+  for (const s of io.sockets.sockets.values()) if (s.data.pid === pid && (!sock || s.data.room)) sock = s;
+  if (!sock) return { online: false };
+  const room = sock.data.room && rooms.get(sock.data.room);
+  if (!room) return { online: true, where: 'lobby' };
+  const open = !!room.fixed || follows.isFollowing(pid, viewer);
+  return { online: true, where: room.fixed ? 'public' : 'private', players: room.seats.length, seated: seatOfToken(room, sock.data.token) >= 0,
+    playing: !!room.game && room.game.phase !== 'matchover', code: open ? room.code : null,
+    free: open && !room.game ? room.seats.filter((x) => x.kind === 'empty').length : 0 };
+}
+function followList(pid) {
+  const list = follows.following(pid).map((id) => {
+    const a = accounts.get(id);
+    return a && { id, name: a.name, rating: a.rating, provisional: a.provisional, friend: follows.isFollowing(id, pid), ...presenceOf(id, pid) };
+  }).filter(Boolean);
+  list.sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+  return { list, followers: follows.followers(pid).length };
+}
+// a player came, went or changed table: send their followers who are connected a fresh list
+function tellFollowers(pid) {
+  if (!pid || !follows.available()) return;
+  setImmediate(() => {
+    const fans = new Set(follows.followers(pid));
+    if (!fans.size) return;
+    for (const s of io.sockets.sockets.values()) if (fans.has(s.data.pid)) s.emit('following', followList(s.data.pid));
+  });
+}
 FIXED.forEach((t) => createRoom(null, t.players, t.code));
 // Reserved tables: permanent like the two above but not shown in the lobby; whoever knows the code
 // walks in by link (?room=CODE) or by typing it. RESERVED_TABLES="CODE:6,OTHER:8" (5-6 letters or digits).
@@ -479,6 +515,8 @@ io.on('connection', (socket) => {
     socket.emit('lobby', lobbyInfo());
     // the record may have grown on the other server (Render / play56.in) since this one read it
     if (pid) accounts.refresh(pid).then((a) => { if (a && socket.connected && socket.data.pid === pid) socket.emit('account', a, true); });
+    socket.emit('follows', follows.available());
+    tellFollowers(pid);
   });
 
   // Register (new name) or sign in (existing name) with a PIN; lobby only.
@@ -489,6 +527,7 @@ io.on('connection', (socket) => {
     if (r.err) return fail(r.err);
     signIn(r.id);
     socket.emit('login', { session: r.session, account: r.account });
+    tellFollowers(r.id);
   };
   socket.on('register', account(accounts.register));
   socket.on('login', account(accounts.login));
@@ -531,8 +570,35 @@ io.on('connection', (socket) => {
     socket.emit('leaderboard', await accounts.board().catch(() => null));
   });
 
+  // Follows: my list with who is online and where; find players by name; follow / unfollow (signed in only).
+  const throttle = (key, ms) => { const now = Date.now(); if (now - (socket.data[key] || 0) < ms) return true; socket.data[key] = now; return false; };
+  socket.on('following', async () => {
+    const pid = socket.data.pid;
+    if (!pid || !follows.available() || throttle('folAt', 1000)) return;
+    await follows.refresh();
+    socket.emit('following', followList(pid));
+  });
+  socket.on('findPlayers', ({ q } = {}) => {
+    const pid = socket.data.pid;
+    if (!pid || !follows.available() || throttle('findAt', 250)) return;
+    const text = String(q || '').slice(0, 18);
+    socket.emit('players', { q: text, list: accounts.search(text, 11).filter((a) => a.id !== pid).slice(0, 10)
+      .map((a) => ({ ...a, following: follows.isFollowing(pid, a.id), followsMe: follows.isFollowing(a.id, pid) })) });
+  });
+  socket.on('follow', async ({ id, on } = {}) => {
+    const pid = socket.data.pid;
+    if (!pid) return fail('Sign in to follow players.');
+    if (throttle('followAt', 300)) return;
+    const r = await follows.set(pid, Number(id), !!on, (x) => !!accounts.get(x));
+    if (r.err) return fail(r.err);
+    socket.emit('followed', { id: Number(id), on: !!on });
+    socket.emit('following', followList(pid));
+    for (const s of io.sockets.sockets.values()) if (s.data.pid === Number(id)) s.emit('following', followList(Number(id)));   // they may now be friends
+  });
+
   socket.on('logout', () => {
     if (socket.data.room) return fail('Leave the table first.');
+    tellFollowers(socket.data.pid);
     socket.data.pid = null;
     socket.data.token = socket.data.guest;
     socket.emit('account', null, true);
@@ -551,9 +617,10 @@ io.on('connection', (socket) => {
     socket.data.room = room.code;
     sysChat(room, `${room.seats[hostSeat].name} created the table.`);
     broadcast(room);
+    tellFollowers(socket.data.pid);
   });
 
-  socket.on('joinRoom', ({ code, name, team } = {}) => {
+  socket.on('joinRoom', ({ code, name, team, watch } = {}) => {
     if (!socket.data.token) return fail('Not ready');
     const room = rooms.get(String(code || '').toUpperCase().trim());
     if (!room) return fail('Room not found. Check the code.');
@@ -570,7 +637,7 @@ io.on('connection', (socket) => {
       Object.assign(room.seats[seat], { socketId: socket.id, connected: true });
       delete room.awaySince[seat];
       if (nm.name) room.seats[seat].name = nm.name;
-    } else if (!room.game) {                           // auto-sit: first empty seat on the chosen team, else any
+    } else if (!room.game && !watch) {                 // auto-sit: first empty seat on the chosen team, else any (watch: just look on)
       const want = team === 0 || team === 1 ? team : null;
       if (want !== null) seat = room.seats.findIndex((s, i) => s.kind === 'empty' && E.team(i) === want);
       if (seat < 0) seat = room.seats.findIndex((s) => s.kind === 'empty');
@@ -582,6 +649,7 @@ io.on('connection', (socket) => {
     }
     if (seat < 0) sysChat(room, `${socket.data.name || 'Guest'} is watching.`);
     broadcast(room);
+    tellFollowers(socket.data.pid);
   });
 
   // Take a specific seat (empty seat before the match, or a bot's seat at any time)
@@ -778,9 +846,11 @@ io.on('connection', (socket) => {
     socket.leave(room.code);
     socket.data.room = null;
     broadcast(room);
+    tellFollowers(socket.data.pid);
   });
 
   socket.on('disconnect', (reason) => {
+    tellFollowers(socket.data.pid);
     const room = getRoom();
     if (!room) return;
     const seat = seatOfToken(room, socket.data.token);

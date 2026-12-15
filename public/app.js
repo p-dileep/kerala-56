@@ -548,7 +548,13 @@
     slurp: [{ dur: .5, vol: .3, f: 300, f2: 1400, q: 6, atk: .05 }, { t: .55, dur: .25, vol: .2, type: 'sine', f: 500, f2: 900 }],
     boom: [{ dur: .5, vol: .7, f: 1500, f2: 100, filt: 'lowpass' }, { dur: .4, vol: .5, type: 'sine', f: 90, f2: 35 },
       ...Array.from({ length: 8 }, (_, i) => ({ t: .15 + i * .07 + Math.random() * .04, dur: .03, vol: .25, f: 4000, filt: 'highpass' }))],
-    pop: [{ dur: .12, vol: .35, type: 'sine', f: 500, f2: 1000 }]
+    pop: [{ dur: .12, vol: .35, type: 'sine', f: 500, f2: 1000 }],
+    // the chip-taking hand: a swish in, a swish home, chips clacking (lower for a heavy stack)
+    swishIn: [{ dur: .22, vol: .2, f: 200, f2: 360, q: 2.2, atk: .05 }],
+    swish: [{ dur: .3, vol: .22, f: 340, f2: 560, q: 2.2, atk: .06 }],
+    swishBack: [{ dur: .5, vol: .22, f: 460, f2: 230, q: 2.2, atk: .1 }],
+    clack: [{ dur: .06, vol: .4, type: 'triangle', f: 1350, f2: 920 }, { dur: .06, vol: .2, type: 'sine', f: 2480, f2: 1690 }],
+    clackLow: [{ dur: .08, vol: .5, type: 'triangle', f: 1050, f2: 700 }, { dur: .08, vol: .25, type: 'sine', f: 1930, f2: 1300 }, { dur: .12, vol: .4, type: 'sine', f: 180, f2: 70 }]
   };
   function sfx(name) {
     if (sndMuted() || !SFX[name]) return;
@@ -1141,7 +1147,7 @@
     const finishFly = () => {
       if (finished) return; finished = true;
       chipHold = null; chipPain = null;
-      document.querySelectorAll('.chipfly, .chiploss').forEach((e) => e.remove());
+      document.querySelectorAll('.chipfly, .chiploss, .handrig').forEach((e) => e.remove());
       if (room && room.game) { renderScores(room.game); renderSeats(room.game); }
       after && after();
     };
@@ -1158,51 +1164,64 @@
     document.querySelectorAll(`#seats .seat.t${payer}`).forEach((e) => e.classList.add('pain'));
     paint(payer); paint(receiver);
     kick(from, 'dread');
-    const n = Math.min(amount, 12), each = Math.floor(amount / n), TUG = 520, FLY = 620, STEP = 560, WAIT = 800;
-    for (let i = 0; i < n; i++) {
-      const k = i === n - 1 ? amount - each * (n - 1) : each;
+    // A hand in the winners' sleeve reaches across, grabs the chips and pulls them home: "tease and snap"
+    // (a sneak, a pause, a dart); from 4 chips a "heavy drop" (the hand sags under the stack, a deeper thud).
+    const WAIT = 800, heavy = amount >= 4, bang = (sounds) => sounds.forEach(([n, t]) => setTimeout(() => sfx(n), t));
+    const ptOf = (t) => { const s = stackOf(t), r = (s.querySelector('.tower i') || s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    setTimeout(() => {
+      if (!chipHold || !stackOf(payer) || !stackOf(receiver)) return;
+      const P = ptOf(payer), R = ptOf(receiver), [ux, uy] = unit(R, P), vx = -uy, vy = ux;
+      const ang = Math.atan2(uy, ux) * 180 / Math.PI, REACH = innerWidth <= 700 || innerHeight <= 500 ? 14 : 22;   // the chips sit just past the fingertips
+      const at = ([x, y], dx = 0, dy = 0, sc = 1) => ({ transform: `translate(${x - ux * REACH + dx}px,${y - uy * REACH + dy}px) scale(${sc})` });
+      const far = Math.max(innerWidth, innerHeight) * .45 + 120, S = [R[0] - ux * far, R[1] - uy * far], M = [(P[0] + R[0]) / 2, (P[1] + R[1]) / 2];
+      const rig = document.createElement('div');
+      rig.className = `handrig t${receiver}`;
+      rig.innerHTML = `<div class="hand-o" style="transform:rotate(${ang}deg)"><span class="hand-chips t${payer}" style="transform:translate(-50%,-50%) rotate(${-ang}deg)">${'<i></i>'.repeat(Math.min(amount, 8))}${amount > 8 ? `<b>${amount}</b>` : ''}</span>${HAND_SVG}</div>`;
+      document.body.appendChild(rig);
+      const move = (frames, duration, easing) => rig.animate(frames, { duration, easing, fill: 'forwards' });
+      const GRAB = heavy ? 520 : 560, DROP = 1380, OUT = heavy ? 540 : 520;
+      // reach in from behind the winners' pile
+      if (heavy) move([at(S), at(P, 0, -4)], GRAB, 'cubic-bezier(.2,.9,.3,1)');
+      else {
+        const N = [S[0] + (P[0] - S[0]) * .28 + vx * 10, S[1] + (P[1] - S[1]) * .28 + vy * 10];
+        move([at(S), { ...at(N), offset: .35 }, { ...at(N, -vx * 6, -vy * 6), offset: .52 }, at(P, 0, -4)], GRAB, 'cubic-bezier(.25,.9,.3,1)');
+      }
+      bang(heavy ? [['swish', 0]] : [['swishIn', 0], ['swish', 180]]);
+      // grab: the chips leave the losers' pile
       setTimeout(() => {
         if (!chipHold) return;
-        const s = stackOf(payer), d = stackOf(receiver);
-        if (!s || !d) return;
-        // the chip leaves from the top of the losers' pile and lands on top of the winners'
-        const top = (s.querySelector('.tower i') || s).getBoundingClientRect();
-        const dt = (d.querySelector('.tower i') || d.querySelector('.tower')).getBoundingClientRect();
-        const x0 = top.left + top.width / 2, y0 = top.top + top.height / 2;
-        const dx = dt.left + dt.width / 2 - x0, dy = dt.top - 8 - y0;
-        chipHold[payer] -= k; paint(payer); kick(stackOf(payer), 'flinch');
+        rig.classList.add('grab');
+        chipHold[payer] -= amount; paint(payer); kick(stackOf(payer), 'flinch');
         const m = document.createElement('span');
-        m.className = 'chiploss'; m.textContent = `−${k}`;
-        m.style.cssText = `left:${x0 - 14}px;top:${y0 - 40}px`;
+        m.className = 'chiploss'; m.textContent = `−${amount}`;
+        m.style.cssText = `left:${P[0] - 14}px;top:${P[1] - 40}px`;
         document.body.appendChild(m);
         m.animate([{ transform: 'translateY(0) scale(.6)', opacity: 0 }, { transform: 'translateY(-14px) scale(1.25)', opacity: 1, offset: .2 },
           { transform: 'translateY(-46px) scale(1)', opacity: 0 }], { duration: 1100, easing: 'ease-out', fill: 'both' }).onfinish = () => m.remove();
-        const c = document.createElement('i');
-        c.className = `chipfly t${payer}`;
-        c.style.cssText = `left:${x0 - 12}px;top:${y0 - 12}px`;
-        document.body.appendChild(c);
-        const tug = TUG / (TUG + FLY);
-        c.animate([
-          { transform: 'translate(0,0) rotate(0) scale(.8)' },
-          { transform: 'translate(-4px,2px) rotate(-14deg) scale(1)', offset: tug * .2 },
-          { transform: 'translate(4px,-3px) rotate(12deg) scale(1)', offset: tug * .4 },
-          { transform: 'translate(-3px,1px) rotate(-9deg) scale(1)', offset: tug * .6 },
-          { transform: 'translate(0,5px) rotate(0) scale(1.15,.8)', offset: tug * .85 },      // straining against the pull
-          { transform: 'translate(0,-6px) rotate(0) scale(.95,1.15)', offset: tug, easing: 'cubic-bezier(.5,0,.9,.5)' },
-          { transform: `translate(${dx * .45}px,${dy * .45 - 70}px) rotate(260deg) scale(1.3)`, offset: tug + (1 - tug) * .45 },
-          { transform: `translate(${dx}px,${dy}px) rotate(540deg) scale(.9)` }
-        ], { duration: TUG + FLY, fill: 'both' });
-        setTimeout(() => {
-          c.remove();
-          if (!chipHold) return;
-          chipHold[receiver] += k; paint(receiver); kick(stackOf(receiver), 'bump');
-          if (i < n - 1) return;
-          kick(stackOf(payer), 'slump');
-          setTimeout(finishFly, 900);
-        }, TUG + FLY);
-      }, WAIT + i * STEP);
-    }
+        bang([[heavy ? 'clackLow' : 'clack', 0], ['swishBack', 20]]);
+        if (heavy) move([at(P, 0, -4), { ...at(P, -ux * 6, 4), offset: .14 }, { ...at(M, 0, -12), offset: .55 }, at(R, 0, -10)], DROP - GRAB, 'cubic-bezier(.4,.1,.25,1)');
+        else move([at(P, 0, -4), { ...at(M, 0, -20, 1.05), offset: .48 }, at(R, 0, -10)], DROP - GRAB, 'cubic-bezier(.5,0,.15,1)');
+      }, GRAB);
+      // drop on the winners' pile, then the hand leaves the way it came
+      setTimeout(() => {
+        if (!chipHold) return;
+        rig.classList.remove('grab'); rig.classList.add('dropped');
+        chipHold[receiver] += amount; paint(receiver); kick(stackOf(receiver), 'bump');
+        bang(heavy ? [['clackLow', 0], ['clack', 50], ['clack', 110]] : [['clack', 0], ['clack', 60]]);
+        move([at(R, 0, -10), at(S)], OUT, 'ease-in');
+        kick(stackOf(payer), 'slump');
+        setTimeout(() => { rig.remove(); setTimeout(finishFly, 500); }, OUT);
+      }, DROP);
+    }, calmMotion ? 0 : WAIT);
   }
+  // the hand, drawn pointing right with the palm centre at (0,0): open, or closed on the chips; the sleeve takes the team colour
+  const HAND_SVG = `<svg class="hand" viewBox="0 0 120 80" aria-hidden="true">
+    <g class="h-open"><rect x="64" y="16" width="32" height="9" rx="4.5" transform="rotate(-14 64 20)"/><rect x="68" y="27" width="36" height="9.5" rx="4.7" transform="rotate(-4 68 31)"/>
+      <rect x="68" y="39" width="35" height="9.5" rx="4.7" transform="rotate(5 68 43)"/><rect x="62" y="50" width="29" height="8.5" rx="4.2" transform="rotate(15 62 54)"/>
+      <rect x="52" y="53" width="22" height="10" rx="5" transform="rotate(38 52 58)"/><rect x="34" y="20" width="42" height="40" rx="16"/></g>
+    <g class="h-grab"><rect x="38" y="21" width="44" height="38" rx="16"/><rect x="66" y="21" width="18" height="9" rx="4.5"/><rect x="68" y="30" width="20" height="9.5" rx="4.7"/>
+      <rect x="68" y="39.5" width="19" height="9.5" rx="4.7"/><rect x="64" y="49" width="16" height="8.5" rx="4.2"/><rect x="52" y="47" width="24" height="10" rx="5" transform="rotate(-12 52 52)"/></g>
+    <path class="h-sleeve" d="M -28 18 L 36 21 L 36 59 L -28 62 Z"/><rect class="h-cuff" x="28" y="19" width="11" height="42" rx="3"/></svg>`;
   if (location.hostname === 'localhost') {
     window.demoSweep = (t = 0, all = false) => sweep(t, 1 - t, all ? '56 – 0' : '40 – 0', all);
     window.demoChips = (payer = 0, n = 3) => chipsFly(payer, 1 - payer, n, room.game ? room.game.tables : [12 - n, 12 + n]);

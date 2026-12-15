@@ -964,3 +964,26 @@ body.four .mat-info .su-C, body.four .center .su-C { color: var(--mat-green) !im
 /* What's new: dot until opened once per update */
 .news-dot { display: inline-block; width: .5em; height: .5em; border-radius: 50%; background: #e53935; vertical-align: middle; }
 #newsBox.seen .news-dot { display: none; }
+
+/* the hand that takes the chips (chipsFly): sleeve in the winners' colour, open or closed, chips just past the fingertips */
+.handrig { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; will-change: transform; }
+.handrig .hand-o { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.handrig .hand { position: absolute; left: -58px; top: -32px; width: 96px; height: 64px; overflow: visible; filter: drop-shadow(0 6px 8px rgba(0,0,0,.45)); }
+.handrig .hand rect { fill: #e8ab74; stroke: #3b2314; stroke-width: 2.5; }
+.handrig .hand .h-sleeve { fill: var(--teamA); stroke: #222; stroke-width: 2.5; }
+.handrig.t1 .hand .h-sleeve { fill: var(--teamB); }
+.handrig .hand .h-cuff { fill: #fff; stroke: #222; }
+.handrig .h-grab, .handrig.grab .h-open { display: none; }
+.handrig.grab .h-grab { display: inline; }
+.handrig .hand-chips { position: absolute; left: 22px; top: 0; display: flex; flex-direction: column; align-items: center; opacity: 0; --chip: var(--teamA); filter: drop-shadow(0 4px 4px rgba(0,0,0,.5)); }
+.handrig .hand-chips.t1 { --chip: var(--teamB); }
+.handrig.grab .hand-chips { opacity: 1; }
+.handrig .hand-chips i { display: block; width: 24px; height: 5px; margin-top: -2px; border-radius: 3px; box-sizing: border-box; border: 1px solid rgba(0,0,0,.35);
+  background: repeating-linear-gradient(90deg, var(--chip) 0 4px, rgba(255,255,255,.88) 4px 6px); }
+.handrig .hand-chips b { margin-top: 2px; font-size: .7rem; line-height: 1; padding: 1px 5px; border-radius: 999px; color: var(--ivory); background: rgba(var(--panel-rgb),.96); }
+@media (max-width: 700px), (max-height: 500px) {
+  .handrig .hand { left: -40px; top: -22px; width: 66px; height: 44px; }
+  .handrig .hand-chips { left: 14px; }
+  .handrig .hand-chips i { width: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .handrig { display: none; } }

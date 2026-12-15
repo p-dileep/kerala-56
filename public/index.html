@@ -24,33 +24,11 @@
 <!-- Lobby -->
 <main id="lobby" class="screen">
   <div class="lobby-card">
-    <div class="lobby-top"><select class="theme-sel" aria-label="Theme" title="Theme" data-t="title aria"><option value="classic" data-t>Classic</option><option value="aurora" data-t>Aurora</option><option value="noir" data-t>Noir</option><option value="brahmaputra" data-t>Brahmaputra</option><option value="serpentine" data-t>Serpentine</option></select><button type="button" id="boardBtn" class="btn small acct-btn" data-t>Leaderboard</button><button type="button" id="acctBtn" class="btn small acct-btn"></button></div>
+    <div class="lobby-top"><select class="theme-sel" aria-label="Theme" title="Theme" data-t="title aria"><option value="classic" data-t>Classic</option><option value="aurora" data-t>Aurora</option><option value="noir" data-t>Noir</option><option value="brahmaputra" data-t>Brahmaputra</option><option value="serpentine" data-t>Serpentine</option><option value="core2">Core2</option></select><button type="button" id="boardBtn" class="btn small acct-btn" data-t>Leaderboard</button><button type="button" id="acctBtn" class="btn small acct-btn"></button></div>
+    <!-- two groups: one column on phones (style.css restores the old order), side by side on wide screens -->
+    <div class="lobby-intro">
     <h1 class="wordmark"><span class="num">56</span><span class="ml">അമ്പത്തിയാറ്</span><button type="button" class="btn small ghost lang-btn" lang="ml">മലയാളം</button></h1>
     <p class="lede" data-t>Two teams, two packs, 56 points. Type your name, walk into the 6-player or 8-player table, and pick a seat. Bots fill any empty seats.</p>
-    <label class="field">
-      <span><span data-t>Your name</span> <em class="req" data-t>(required)</em></span>
-      <input id="nameInput" maxlength="18" autocomplete="nickname" placeholder="e.g. BGK" data-t="placeholder" required>
-    </label>
-    <p class="hint" data-t>Want to try 56 first? Start a private table and play against the bots, or bring your own friends: send them play56.in and the table code.</p>
-    <div class="join-row">
-      <label class="field grow">
-        <span data-t>Start a private table</span>
-        <select id="newPlayers"><option value="6" data-t>6 players</option><option value="8" data-t>8 players</option></select>
-      </label>
-      <button id="createBtn" class="btn" data-t>Start a new table</button>
-    </div>
-    <div class="join-row">
-      <label class="field grow">
-        <span data-t>Have a code?</span>
-        <input id="codeInput" maxlength="6" placeholder="ABCDE" autocapitalize="characters">
-      </label>
-      <button id="joinBtn" class="btn" data-t>Join table</button>
-    </div>
-    <div class="group-label"><span data-t>Public tables</span><em data-t>Open to everyone. Walk in and pick a seat.</em></div>
-    <div class="fixed-tables">
-      <div class="fixed-col"><button class="btn primary big-btn" data-fixed="TABLE6"><b data-t>6-player table</b><span class="sub" data-t>3 vs 3 · 8 cards each</span><span id="info6" class="status"></span></button><button class="btn small ghost hidden" data-reset-table="TABLE6" data-t>Reset table for a new game</button></div>
-      <div class="fixed-col"><button class="btn primary big-btn" data-fixed="TABLE8"><b data-t>8-player table</b><span class="sub" data-t>4 vs 4 · 8 cards each, with 7s and 8s</span><span id="info8" class="status"></span></button><button class="btn small ghost hidden" data-reset-table="TABLE8" data-t>Reset table for a new game</button></div>
-    </div>
     <details class="rules">
       <summary data-t>How 56 is played here</summary>
       <ul class="en-only">
@@ -89,6 +67,33 @@
       <p class="sub" data-t>The host of a table can choose the bot for each seat before the first deal.</p>
       <div id="botGuide"></div>
     </details>
+    </div>
+    <div class="lobby-play">
+    <label class="field f-name">
+      <span><span data-t>Your name</span> <em class="req" data-t>(required)</em></span>
+      <input id="nameInput" maxlength="18" autocomplete="nickname" placeholder="e.g. BGK" data-t="placeholder" required>
+    </label>
+    <div class="group-label"><span data-t>Public tables</span><em data-t>Open to everyone. Walk in and pick a seat.</em></div>
+    <div class="fixed-tables">
+      <div class="fixed-col"><button class="btn primary big-btn" data-fixed="TABLE6"><b data-t>6-player table</b><span class="sub" data-t>3 vs 3 · 8 cards each</span><span id="info6" class="status"></span></button><button class="btn small ghost hidden" data-reset-table="TABLE6" data-t>Reset table for a new game</button></div>
+      <div class="fixed-col"><button class="btn primary big-btn" data-fixed="TABLE8"><b data-t>8-player table</b><span class="sub" data-t>4 vs 4 · 8 cards each, with 7s and 8s</span><span id="info8" class="status"></span></button><button class="btn small ghost hidden" data-reset-table="TABLE8" data-t>Reset table for a new game</button></div>
+    </div>
+    <p class="hint" data-t>Want to try 56 first? Start a private table and play against the bots, or bring your own friends: send them play56.in and the table code.</p>
+    <div class="join-row jr-private">
+      <label class="field grow">
+        <span data-t>Start a private table</span>
+        <select id="newPlayers"><option value="6" data-t>6 players</option><option value="8" data-t>8 players</option></select>
+      </label>
+      <button id="createBtn" class="btn" data-t>Start a new table</button>
+    </div>
+    <div class="join-row jr-code">
+      <label class="field grow">
+        <span data-t>Have a code?</span>
+        <input id="codeInput" maxlength="6" placeholder="ABCDE" autocapitalize="characters">
+      </label>
+      <button id="joinBtn" class="btn" data-t>Join table</button>
+    </div>
+    </div>
   </div>
   <!-- wide screens: the leaderboard beside the lobby (filled by app.js) -->
   <aside id="lobbyBoard" class="lobby-side"></aside>
@@ -172,7 +177,7 @@
       <button id="concedeBtn" class="btn small ghost hidden" title="Give up this hand: your team pays the chips as a loss" data-t="text title">Concede</button>
       <button id="botsBtn" class="btn small ghost" data-t>Meet the bots</button>
       <button id="deckBtn" class="btn small ghost" title="Switch between the two-colour and four-colour deck (diamonds blue, clubs green)" data-t="title">4-colour deck</button>
-      <select class="theme-sel" aria-label="Theme" title="Theme" data-t="title aria"><option value="classic" data-t>Classic</option><option value="aurora" data-t>Aurora</option><option value="noir" data-t>Noir</option><option value="brahmaputra" data-t>Brahmaputra</option><option value="serpentine" data-t>Serpentine</option></select>
+      <select class="theme-sel" aria-label="Theme" title="Theme" data-t="title aria"><option value="classic" data-t>Classic</option><option value="aurora" data-t>Aurora</option><option value="noir" data-t>Noir</option><option value="brahmaputra" data-t>Brahmaputra</option><option value="serpentine" data-t>Serpentine</option><option value="core2">Core2</option></select>
       <button type="button" class="btn small ghost lang-btn" lang="ml">മലയാളം</button>
       <button id="leaveBtn" class="btn small ghost" data-t>Leave table</button>
     </div>

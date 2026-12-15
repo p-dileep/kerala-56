@@ -27,3 +27,18 @@ Asked for by a collaborator. Browser only: no server or engine change.
 ## Checks
 - Headless Chrome, local table with bots: two hands with the box ticked ended their auctions without input;
   every theme in the lobby, bidding and play at 1280x800 and 390x780, no console errors. `node test/react.js` passes.
+
+## Core2 theme, whiter text, desktop lobby (same day)
+- Core2: a sixth theme with a picture behind everything, `public/themes/core2.webp` (47 KB, loaded only when the
+  theme is chosen). The picture is an original pencil-and-wash drawing of a campus quadrangle made by code
+  (`docs/claude-plans/assets/2026-12-15_core2-drawing.py`, cairocffi + numpy + Pillow; `python3 <script> out.png`,
+  then resized to 1920x1080 WebP). No photograph is read, traced or sampled by it. Dusty brick felt, slate rail,
+  sand and sage for the teams.
+- Body text (`--mist`) is nearer white in all six themes; measured contrast was already 9:1 or better, the tint
+  made it read dimmer. Classic's tan hint text (`--pai`, 5:1) is unchanged.
+- Desktop lobby from 1180px: three columns across the page (logo, intro and rules | play panel with the name,
+  the two public tables as tiles, private table and code as two cards | leaderboard). The lobby's children are
+  grouped in `.lobby-intro` and `.lobby-play`; below 1180px both are `display: contents` and `order` restores the
+  old single column, so phones and narrow windows are unchanged.
+- Checks: headless Chrome at 1920, 1440, 1280, 1100 and 390 wide, no console errors; phone order verified in the
+  DOM; starting a table from the new layout works. `node test/react.js` passes.

@@ -7,7 +7,7 @@
   --kasavu: #C8962E;       /* gold border of a kasavu mundu */
   --kumkum: #A3232F;
   --ink: #1E1A14;
-  --mist: #CFE3E2;
+  --mist: #EAF3F2;
   --teamA: #D9A93A; --teamA-rgb: 217,169,58; --teamA-lt: #F3D27A; --teamA-dk: #8a5a00;   /* a team's colour, its tint on a seat, its name on dark panels and on the ivory pop-ups */
   --teamB: #C2394A; --teamB-rgb: 194,57,74; --teamB-lt: #F5A3AD; --teamB-dk: #8a1420;
   --cw: clamp(46px, 7.2vw, 78px);
@@ -75,6 +75,32 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
   .lobby-side .hint { margin: 0; }
   .lobby-side .side-note { margin: 0; font-weight: 700; color: var(--ivory); }
   .lobby-side .btn { justify-self: start; }
+}
+/* the lobby's two groups: on phones and narrow windows they dissolve into the one column, in the order it always had */
+.lobby-intro, .lobby-play { display: contents; }
+.wordmark { order: 1; } .lede { order: 2; } .f-name { order: 3; } .lobby-play > .hint { order: 4; } .jr-private { order: 5; } .jr-code { order: 6; }
+.lobby-play > .group-label { order: 7; } .lobby-play > .fixed-tables { order: 8; } .lobby-intro > .rules { order: 9; }
+/* wide screens: three columns across the page (what 56 is and the rules | play | leaderboard) */
+@media (min-width: 1180px) {
+  #lobby { grid-template-columns: minmax(270px, 1.1fr) minmax(480px, 2fr) minmax(300px, 1fr); justify-content: stretch; justify-items: stretch; align-content: start; align-items: start;
+    column-gap: clamp(28px, 3.2vw, 64px); row-gap: 14px; padding: 20px max(40px, calc((100vw - 1680px) / 2)) 40px; }
+  .lobby-card { display: contents; }
+  .lobby-top { grid-column: 1 / -1; margin: 0; }
+  .lobby-intro { display: grid; gap: 18px; align-content: start; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .lobby-intro .wordmark { flex-wrap: wrap; row-gap: 10px; } .lobby-intro .wordmark .num { font-size: 150px; }
+  .lobby-play { min-width: 0; }
+  .lobby-play { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-content: start; padding: 22px 22px 24px; border-radius: 18px;
+    background: rgba(var(--panel-rgb),.55); border: 1px solid rgba(var(--mist-rgb),.2); }
+  .lobby-play > .f-name, .lobby-play > .group-label, .lobby-play > .fixed-tables, .lobby-play > .hint { grid-column: 1 / -1; }
+  .lobby-play > .group-label { order: 4; margin-top: 4px; } .lobby-play > .fixed-tables { order: 5; margin: 0; }
+  .lobby-play > .hint { order: 6; margin: 8px 0 0; }
+  .lobby-play > .join-row { order: 7; flex-direction: column; align-items: stretch; padding: 14px; border-radius: 14px;
+    background: rgba(var(--panel-rgb),.7); border: 1px solid rgba(var(--mist-rgb),.2); }
+  .jr-private .field, .jr-code .field { flex: none; justify-items: stretch; text-align: left; } .jr-private select { width: 100%; justify-self: stretch; }
+  .jr-private .btn, .jr-code .btn { width: 100%; }
+  .lobby-play .big-btn { padding: 28px 12px 24px; border-radius: 18px; } .lobby-play .big-btn b { font-size: 1.3rem; }
+  .lobby-intro .lede { max-width: none; }
+  .lobby-side:not(:empty) { margin-top: 0; }
 }
 .wordmark { margin: 0; display: flex; align-items: baseline; gap: 14px; line-height: 1; }
 .wordmark .num {
@@ -846,7 +872,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
    (the Theme list in the lobby and in the table's side panel; localStorage g56theme; app.js sets data-theme
    on <html>). The mat (--mat-bg, --mat-edge) and what is written on it (--mat-ink and friends) change with it. */
 :root[data-theme="aurora"] {
-  --kayal: #121738; --kayal-deep: #080B20; --panel-rgb: 12,16,46; --mist: #D5DCF5; --mist-rgb: 190,205,250;
+  --kayal: #121738; --kayal-deep: #080B20; --panel-rgb: 12,16,46; --mist: #EDF0FB; --mist-rgb: 190,205,250;
   --kasavu: #62E0B0; --pai: #A5E8D3; --pai-dark: #3E8F7A; --pai-stripe: #7C8CF0;
   --bg:
     radial-gradient(60% 46% at 18% 8%, rgba(64,224,170,.30), transparent 70%),
@@ -865,7 +891,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --teamA: #4FD8B4; --teamA-rgb: 79,216,180; --teamA-lt: #9FF0DA; --teamA-dk: #0B6B58; --teamB: #A98BFF; --teamB-rgb: 169,139,255; --teamB-lt: #D2C3FF; --teamB-dk: #4B34A8;
 }
 :root[data-theme="noir"] {
-  --kayal: #17171A; --kayal-deep: #0A0A0C; --panel-rgb: 22,22,26; --mist: #D9D6CF; --mist-rgb: 215,210,200;
+  --kayal: #17171A; --kayal-deep: #0A0A0C; --panel-rgb: 22,22,26; --mist: #F0EEE9; --mist-rgb: 215,210,200;
   --kasavu: #D8C08A; --pai: #BDB5A3; --pai-dark: #6E675A; --pai-stripe: #7D7768; --kumkum: #B3202E;
   --bg: radial-gradient(110% 80% at 50% 30%, #2A2A30 0%, #141417 50%, #050506 100%);
   --mat-bg:
@@ -879,7 +905,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --teamA: #C4CAD3; --teamA-rgb: 196,202,211; --teamA-lt: #E6EAF0; --teamA-dk: #4A515C; --teamB: #D1414F; --teamB-rgb: 209,65,79; --teamB-lt: #FF9AA5; --teamB-dk: #8a1420;
 }
 :root[data-theme="brahmaputra"] {   /* slate and river blue, a thin silver line round the table */
-  --kayal: #1B2A3D; --kayal-deep: #0C1420; --panel-rgb: 13,21,33; --mist: #D5DEE8; --mist-rgb: 190,205,222;
+  --kayal: #1B2A3D; --kayal-deep: #0C1420; --panel-rgb: 13,21,33; --mist: #ECF1F7; --mist-rgb: 190,205,222;
   --kasavu: #D6BD8C; --pai: #A9B9CB; --pai-dark: #5B6B7E; --pai-stripe: #7F92A8;
   --bg: radial-gradient(120% 90% at 50% 34%, #24384F 0%, #16222F 48%, #0A111A 100%);
   --mat-bg:
@@ -894,7 +920,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --teamA: #6FAFE3; --teamA-rgb: 111,175,227; --teamA-lt: #B4D8F7; --teamA-dk: #1F5E96; --teamB: #DDBB84; --teamB-rgb: 221,187,132; --teamB-lt: #F0DDB8; --teamB-dk: #7A5A1E;
 }
 :root[data-theme="serpentine"] {   /* deep forest green, dark wood and a thin brass line */
-  --kayal: #14271F; --kayal-deep: #08120E; --panel-rgb: 9,20,15; --mist: #D5E2DA; --mist-rgb: 188,212,198;
+  --kayal: #14271F; --kayal-deep: #08120E; --panel-rgb: 9,20,15; --mist: #ECF4EF; --mist-rgb: 188,212,198;
   --kasavu: #CDB272; --pai: #A8BFAF; --pai-dark: #55705F; --pai-stripe: #7E9686;
   --bg: radial-gradient(120% 90% at 50% 34%, #1E3A2E 0%, #11211A 48%, #060D0A 100%);
   --mat-bg:
@@ -907,6 +933,22 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
     inset 0 0 70px rgba(2,14,9,.55), 0 24px 60px rgba(0,0,0,.55);
   --mat-ink: #EEF5F0; --mat-black: #EEF5F0; --mat-red: #F29AA4; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #A9C8F5; --mat-green: #B5E3A6;
   --teamA: #7FC08A; --teamA-rgb: 127,192,138; --teamA-lt: #BDE6C2; --teamA-dk: #256B35; --teamB: #DFB35C; --teamB-rgb: 223,179,92; --teamB-lt: #F3D9A0; --teamB-dk: #7A5510;
+}
+:root[data-theme="core2"] {   /* a pencil-and-wash drawing of a campus quadrangle behind everything (themes/core2.webp, drawn for this
+                                  theme by code, no photo used); dusty brick felt, a slate rail, sand and sage for the two teams */
+  --kayal: #2B2420; --kayal-deep: #171311; --panel-rgb: 30,25,22; --mist: #F5F0E7; --mist-rgb: 222,208,190;
+  --kasavu: #DCC49A; --pai: #DDD3C2; --pai-dark: #7A6C58; --pai-stripe: #B98570;
+  --bg: linear-gradient(rgba(24,20,18,.80) 0%, rgba(24,20,18,.66) 40%, rgba(24,20,18,.74) 72%, rgba(24,20,18,.88) 100%), url(/themes/core2.webp) 50% 40% / cover no-repeat #1C1715;
+  --mat-bg:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, rgba(255,240,225,.07), transparent 62%),
+    radial-gradient(ellipse at 50% 45%, #86604F 0%, #6D4A3D 55%, #4B322A 100%);
+  --mat-edge:
+    inset 0 0 0 10px #2A2C2B, inset 0 0 0 11.5px #DCC49A, inset 0 0 0 13px rgba(0,0,0,.4),
+    inset 0 0 70px rgba(26,12,6,.5), 0 24px 60px rgba(0,0,0,.6);
+  --mat-ink: #F7EFE2; --mat-black: #F7EFE2; --mat-red: #F5B5AC; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #B9D6FF; --mat-green: #C2EEB4;
+  --teamA: #DCC49A; --teamA-rgb: 220,196,154; --teamA-lt: #EFE0BF; --teamA-dk: #7A5A1E; --teamB: #93B98C; --teamB-rgb: 147,185,140; --teamB-lt: #C4E0BE; --teamB-dk: #2F6B35;
 }
 /* the 4-colour deck's suits where they are written on the mat */
 body.four .mat-info .su-D, body.four .center .su-D { color: var(--mat-blue) !important; }

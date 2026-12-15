@@ -27,7 +27,7 @@
     inset 0 0 0 7px #7A2026, inset 0 0 0 10px var(--kasavu), inset 0 0 0 14px #7A2026,
     inset 0 0 60px rgba(60,35,10,.45), 0 24px 60px rgba(0,0,0,.45);
   --mat-ink: var(--ink);     /* text on the mat, and what stands out on it: red suits, the two team names, the 4-colour suits */
-  --mat-red: #c4161c;
+  --mat-red: #c4161c; --mat-black: #111;
   --mat-t0: #7a5200; --mat-t1: #7a1420;
   --mat-blue: #1556B0; --mat-green: #1B7A3A;
   font-family: 'Manjari', system-ui, sans-serif;
@@ -170,7 +170,7 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 .center .bidval .suit { font-size: .95em; }
 .center .bidval .sname { font-size: .45em; font-weight: 600; vertical-align: middle; }
 .center .bidval .suit.red { color: var(--mat-red); }
-.center .bidval .suit.black { color: #111; }
+.center .bidval .suit.black { color: var(--mat-black); }
 .center .sub.wait { margin-top: 14px; }
 .center .dbl { background: var(--kumkum); color: var(--ivory); border-radius: 999px; padding: 0 8px; font-weight: 700; font-size: .85rem; margin-left: 4px; }
 .center .who { font-weight: 700; padding: 0 5px; border-radius: 6px; }
@@ -861,7 +861,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --mat-edge:
     inset 0 0 0 7px #2A1F5C, inset 0 0 0 10px #62E0B0, inset 0 0 0 14px #2A1F5C,
     inset 0 0 60px rgba(5,10,40,.6), 0 24px 60px rgba(0,0,0,.5), 0 0 70px rgba(98,224,176,.22);
-  --mat-ink: #F2FBF7; --mat-red: #FF94A0; --mat-t0: #FFE08A; --mat-t1: #FFB3C1; --mat-blue: #9CC4FF; --mat-green: #8FE9B0;
+  --mat-ink: #F2FBF7; --mat-black: #F2FBF7; --mat-red: #FF94A0; --mat-t0: #FFE08A; --mat-t1: #FFB3C1; --mat-blue: #9CC4FF; --mat-green: #8FE9B0;
 }
 :root[data-theme="noir"] {
   --kayal: #17171A; --kayal-deep: #0A0A0C; --panel-rgb: 22,22,26; --mist: #D9D6CF; --mist-rgb: 215,210,200;
@@ -874,7 +874,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --mat-edge:
     inset 0 0 0 7px #0B0B0D, inset 0 0 0 9px #B3202E, inset 0 0 0 11px #0B0B0D, inset 0 0 0 14px #BDB5A3,
     inset 0 0 70px rgba(0,0,0,.7), 0 24px 60px rgba(0,0,0,.65);
-  --mat-ink: #F3EFE6; --mat-red: #FF7B86; --mat-t0: #F0DDA8; --mat-t1: #FF9AA5; --mat-blue: #9CC4FF; --mat-green: #8FD9A8;
+  --mat-ink: #F3EFE6; --mat-black: #F3EFE6; --mat-red: #FF7B86; --mat-t0: #F0DDA8; --mat-t1: #FF9AA5; --mat-blue: #9CC4FF; --mat-green: #8FD9A8;
 }
 /* the 4-colour deck's suits where they are written on the mat */
 body.four .mat-info .su-D, body.four .center .su-D { color: var(--mat-blue) !important; }

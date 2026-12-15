@@ -8,8 +8,8 @@
   --kumkum: #A3232F;
   --ink: #1E1A14;
   --mist: #CFE3E2;
-  --teamA: #D9A93A;
-  --teamB: #C2394A;
+  --teamA: #D9A93A; --teamA-rgb: 217,169,58; --teamA-lt: #F3D27A; --teamA-dk: #8a5a00;   /* a team's colour, its tint on a seat, its name on dark panels and on the ivory pop-ups */
+  --teamB: #C2394A; --teamB-rgb: 194,57,74; --teamB-lt: #F5A3AD; --teamB-dk: #8a1420;
   --cw: clamp(46px, 7.2vw, 78px);
   --radius-card: 7px;
   --rail: 300px;
@@ -174,8 +174,8 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 .center .sub.wait { margin-top: 14px; }
 .center .dbl { background: var(--kumkum); color: var(--ivory); border-radius: 999px; padding: 0 8px; font-weight: 700; font-size: .85rem; margin-left: 4px; }
 .center .who { font-weight: 700; padding: 0 5px; border-radius: 6px; }
-.center .who.t0 { color: var(--mat-t0); background: rgba(217,169,58,.35); }
-.center .who.t1 { color: var(--mat-t1); background: rgba(194,57,74,.30); }
+.center .who.t0 { color: var(--mat-t0); background: rgba(var(--teamA-rgb),.35); }
+.center .who.t1 { color: var(--mat-t1); background: rgba(var(--teamB-rgb),.30); }
 
 /* seats */
 #seats { position: absolute; top: 0; bottom: 0; left: calc(50% - var(--sw) / 2); width: var(--sw); pointer-events: none; }
@@ -185,10 +185,10 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
   background: rgba(var(--panel-rgb),.92); border: 2px solid transparent; text-align: center;
   transition: border-color .2s, box-shadow .2s;
 }
-.seat.t0 { border-color: var(--teamA); background: linear-gradient(rgba(217,169,58,.28), rgba(217,169,58,.28)), rgba(var(--panel-rgb),.94); }
-.seat.t1 { border-color: var(--teamB); background: linear-gradient(rgba(194,57,74,.30), rgba(194,57,74,.30)), rgba(var(--panel-rgb),.94); }
-.seat.t0 .nm { color: #F3D27A; }
-.seat.t1 .nm { color: #F5A3AD; }
+.seat.t0 { border-color: var(--teamA); background: linear-gradient(rgba(var(--teamA-rgb),.28), rgba(var(--teamA-rgb),.28)), rgba(var(--panel-rgb),.94); }
+.seat.t1 { border-color: var(--teamB); background: linear-gradient(rgba(var(--teamB-rgb),.30), rgba(var(--teamB-rgb),.30)), rgba(var(--panel-rgb),.94); }
+.seat.t0 .nm { color: var(--teamA-lt); }
+.seat.t1 .nm { color: var(--teamB-lt); }
 .seat.turn { box-shadow: 0 0 0 4px rgba(251,246,233,.85), 0 0 28px rgba(251,246,233,.5); }
 .seat .toks { position: absolute; left: 8px; top: -9px; display: flex; gap: 4px; }
 .seat .tok { background: var(--ivory); color: var(--ink); border-radius: 999px; padding: 1px 7px 0; font-weight: 700; font-size: .68rem; line-height: 1.3; }
@@ -240,8 +240,8 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 @keyframes kunthud { 0% { transform: translateY(0); } 20% { transform: translateY(14px) scale(1.04, .94); } 45% { transform: translateY(-8px); } 70% { transform: translateY(4px); } 100% { transform: none; } }
 .kayaral .kicker { margin-top: 12px; font-size: clamp(1.7rem, 6.5vmin, 3.2rem); font-weight: 800; letter-spacing: .03em; color: #B9E36A; text-shadow: 0 4px 0 rgba(0,0,0,.35); animation: rise .45s .75s both; }
 .kayaral .team { font-size: clamp(1.3rem, 4.5vmin, 2.2rem); font-weight: 700; animation: rise .45s .95s both; }
-.kayaral .team.t0 { color: #F3D27A; }
-.kayaral .team.t1 { color: #F5A3AD; }
+.kayaral .team.t0 { color: var(--teamA-lt); }
+.kayaral .team.t1 { color: var(--teamB-lt); }
 .kayaral .sub { opacity: .8; animation: rise .45s 1.1s both; }
 .kunukku.flyer { position: fixed; z-index: 27; margin: 0; }
 /* kunukku comes off: it flies from the seat to the middle of the table and breaks into pieces */
@@ -254,7 +254,7 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 @keyframes caprise { from { opacity: 0; transform: translate(-50%, -20%); } }
 .kun-cap .kicker { font-size: clamp(1.4rem, 5.5vmin, 2.6rem); font-weight: 800; color: #B9E36A; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
 .kun-cap .team { font-size: clamp(1rem, 3.6vmin, 1.6rem); font-weight: 700; white-space: normal; }
-.kun-cap .team.t0 { color: #F3D27A; } .kun-cap .team.t1 { color: #F5A3AD; }
+.kun-cap .team.t0 { color: var(--teamA-lt); } .kun-cap .team.t1 { color: var(--teamB-lt); }
 .modal-card .kun-off { font-weight: 700; }
 /* Skip: ends the whole end-of-hand chain (sweep, chips, trophy, kunukku) and opens the result box */
 /* bottom centre: over the finished hand, clear of the top-bar and rail buttons */
@@ -341,13 +341,13 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 .review .grade { font-size: .88em; opacity: .75; white-space: nowrap; }
 .rp-calls { font-size: .9rem; }
 .rp-calls .who, .modal-card .mini-trick .who, .modal-card .sub .who { font-weight: 700; }
-.rp-calls .who.t0, .modal-card .mini-trick .who.t0, .modal-card .sub .who.t0 { color: #8a5a00; }
-.rp-calls .who.t1, .modal-card .mini-trick .who.t1, .modal-card .sub .who.t1 { color: #8a1420; }
+.rp-calls .who.t0, .modal-card .mini-trick .who.t0, .modal-card .sub .who.t0 { color: var(--teamA-dk); }
+.rp-calls .who.t1, .modal-card .mini-trick .who.t1, .modal-card .sub .who.t1 { color: var(--teamB-dk); }
 .modal-card .replay-ctl { justify-content: center; align-items: center; margin-top: 6px; }
 .modal-card .replay-ctl .btn { min-width: 44px; }
 .deal-list.replay .deal-row { grid-template-columns: 84px 1fr; }
 .deal-list.replay .deal-cards { --cw: 30px; gap: 3px; flex-wrap: nowrap; }
-.deal-list.replay .who.t0 { color: #8a5a00; } .deal-list.replay .who.t1 { color: #8a1420; }
+.deal-list.replay .who.t0 { color: var(--teamA-dk); } .deal-list.replay .who.t1 { color: var(--teamB-dk); }
 /* ---------------------------------------------------------- cards */
 .card {
   width: var(--cw); height: calc(var(--cw) * 1.42); border-radius: var(--radius-card);
@@ -454,9 +454,9 @@ body.four .log .su-C { color: #8FD9A8 !important; }
 .tally .v { font-weight: 700; text-align: right; }
 .deal-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; max-height: 60vh; overflow: auto; }
 .deal-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; }
-.deal-row.t0 { background: rgba(217,169,58,.14); } .deal-row.t1 { background: rgba(194,57,74,.14); }
+.deal-row.t0 { background: rgba(var(--teamA-rgb),.14); } .deal-row.t1 { background: rgba(var(--teamB-rgb),.14); }
 .deal-row.bidder .who::after { content: ' (bid)'; font-weight: 400; opacity: .7; }
-.deal-row .who { font-weight: 700; } .deal-row .who.t0 { color: #F3D27A; } .deal-row .who.t1 { color: #F5A3AD; }
+.deal-row .who { font-weight: 700; } .deal-row .who.t0 { color: var(--teamA-lt); } .deal-row .who.t1 { color: var(--teamB-lt); }
 .deal-cards { display: flex; flex-wrap: wrap; gap: 4px; --cw: 42px; }
 .mini-trick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; --cw: 52px; }
 .mini-trick figure { margin: 0; text-align: center; font-size: .78rem; }
@@ -473,7 +473,7 @@ body.four .log .su-C { color: #8FD9A8 !important; }
 .chip.pen:hover { opacity: 1; border-color: var(--mist); }
 .team-edit { display: grid; gap: 12px; margin: 12px 0 4px; }
 .team-edit .field span { font-weight: 700; }
-.team-edit .field.t0 span { color: #8a5a00; } .team-edit .field.t1 span { color: #8a1420; }
+.team-edit .field.t0 span { color: var(--teamA-dk); } .team-edit .field.t1 span { color: var(--teamB-dk); }
 .team-edit .field input { background: #fff; color: var(--ink); border: 1px solid #CDBF9F; border-left-width: 5px; }
 .team-edit .field.t0 input { border-left-color: var(--teamA); } .team-edit .field.t1 input { border-left-color: var(--teamB); }
 .team-edit .field input:focus { border-color: var(--kasavu); }
@@ -504,7 +504,7 @@ body.four .log .su-C { color: #8FD9A8 !important; }
 @keyframes trophy { 0% { transform: translateY(60px) scale(.2) rotate(-14deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
 .cheer .kicker { font-size: .95rem; letter-spacing: .32em; text-transform: uppercase; color: var(--kasavu); animation: rise .6s ease-out .7s both; }
 .cheer .team { font-size: clamp(38px, 9vmin, 76px); font-weight: 700; line-height: 1.05; margin-top: 4px; animation: rise .6s ease-out .85s both; text-shadow: 0 6px 24px rgba(0,0,0,.5); }
-.cheer.t0 .team { color: #F3D27A; } .cheer.t1 .team { color: #F5A3AD; }
+.cheer.t0 .team { color: var(--teamA-lt); } .cheer.t1 .team { color: var(--teamB-lt); }
 .cheer .sub { font-size: 1.15rem; margin-top: 6px; opacity: .9; animation: rise .6s ease-out 1s both; }
 .cheer .tap { margin-top: 26px; font-size: .8rem; opacity: 0; letter-spacing: .1em; animation: fadein .6s ease-out 2.4s both; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
@@ -743,7 +743,7 @@ body.lang-ml .deal-row.bidder .who::after { content: ' (വിളി)'; }
 @keyframes slam { from { transform: scale(4.5) rotate(-8deg); opacity: 0; } }
 .sweep .kicker { margin-top: 10px; font-size: clamp(1.6rem, 6.5vmin, 3.2rem); font-weight: 800; color: var(--kasavu); text-shadow: 0 4px 0 rgba(0,0,0,.35); animation: rise .45s .75s both; }
 .sweep .team { font-size: clamp(1.4rem, 5vmin, 2.4rem); font-weight: 700; animation: rise .45s .95s both; }
-.sweep.t0 .team { color: #F3D27A; } .sweep.t1 .team { color: #F5A3AD; }
+.sweep.t0 .team { color: var(--teamA-lt); } .sweep.t1 .team { color: var(--teamB-lt); }
 .sweep .sub { opacity: .85; margin-top: 4px; animation: rise .45s 1.1s both; }
 .sweep .burst { position: absolute; left: 50%; top: 45%; }
 .sweep .burst i { position: absolute; left: 0; top: 0; font-style: normal; font-size: clamp(22px, 5.5vmin, 48px); color: var(--ivory); opacity: 0; animation: burst 1.7s cubic-bezier(.1,.7,.3,1) var(--t) both; }
@@ -847,7 +847,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
    on <html>). The mat (--mat-bg, --mat-edge) and what is written on it (--mat-ink and friends) change with it. */
 :root[data-theme="aurora"] {
   --kayal: #121738; --kayal-deep: #080B20; --panel-rgb: 12,16,46; --mist: #D5DCF5; --mist-rgb: 190,205,250;
-  --kasavu: #62E0B0; --pai: #A5E8D3; --pai-dark: #3E8F7A; --pai-stripe: #7C8CF0; --teamA: #F2C14E; --teamB: #F06A8A;
+  --kasavu: #62E0B0; --pai: #A5E8D3; --pai-dark: #3E8F7A; --pai-stripe: #7C8CF0;
   --bg:
     radial-gradient(60% 46% at 18% 8%, rgba(64,224,170,.30), transparent 70%),
     radial-gradient(52% 44% at 86% 16%, rgba(150,90,255,.34), transparent 70%),
@@ -861,11 +861,12 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --mat-edge:
     inset 0 0 0 7px #2A1F5C, inset 0 0 0 10px #62E0B0, inset 0 0 0 14px #2A1F5C,
     inset 0 0 60px rgba(5,10,40,.6), 0 24px 60px rgba(0,0,0,.5), 0 0 70px rgba(98,224,176,.22);
-  --mat-ink: #F2FBF7; --mat-black: #F2FBF7; --mat-red: #FF94A0; --mat-t0: #FFE08A; --mat-t1: #FFB3C1; --mat-blue: #9CC4FF; --mat-green: #8FE9B0;
+  --mat-ink: #F2FBF7; --mat-black: #F2FBF7; --mat-red: #FF94A0; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #9CC4FF; --mat-green: #8FE9B0;
+  --teamA: #4FD8B4; --teamA-rgb: 79,216,180; --teamA-lt: #9FF0DA; --teamA-dk: #0B6B58; --teamB: #A98BFF; --teamB-rgb: 169,139,255; --teamB-lt: #D2C3FF; --teamB-dk: #4B34A8;
 }
 :root[data-theme="noir"] {
   --kayal: #17171A; --kayal-deep: #0A0A0C; --panel-rgb: 22,22,26; --mist: #D9D6CF; --mist-rgb: 215,210,200;
-  --kasavu: #D8C08A; --pai: #BDB5A3; --pai-dark: #6E675A; --pai-stripe: #7D7768; --kumkum: #B3202E; --teamA: #D8C08A; --teamB: #C93545;
+  --kasavu: #D8C08A; --pai: #BDB5A3; --pai-dark: #6E675A; --pai-stripe: #7D7768; --kumkum: #B3202E;
   --bg: radial-gradient(110% 80% at 50% 30%, #2A2A30 0%, #141417 50%, #050506 100%);
   --mat-bg:
     repeating-linear-gradient(90deg, rgba(255,255,255,.045) 0 1px, transparent 1px 16px),
@@ -874,11 +875,12 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --mat-edge:
     inset 0 0 0 7px #0B0B0D, inset 0 0 0 9px #B3202E, inset 0 0 0 11px #0B0B0D, inset 0 0 0 14px #BDB5A3,
     inset 0 0 70px rgba(0,0,0,.7), 0 24px 60px rgba(0,0,0,.65);
-  --mat-ink: #F3EFE6; --mat-black: #F3EFE6; --mat-red: #FF7B86; --mat-t0: #F0DDA8; --mat-t1: #FF9AA5; --mat-blue: #9CC4FF; --mat-green: #8FD9A8;
+  --mat-ink: #F3EFE6; --mat-black: #F3EFE6; --mat-red: #FF7B86; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #9CC4FF; --mat-green: #8FD9A8;
+  --teamA: #C4CAD3; --teamA-rgb: 196,202,211; --teamA-lt: #E6EAF0; --teamA-dk: #4A515C; --teamB: #D1414F; --teamB-rgb: 209,65,79; --teamB-lt: #FF9AA5; --teamB-dk: #8a1420;
 }
 :root[data-theme="brahmaputra"] {   /* slate and river blue, a thin silver line round the table */
   --kayal: #1B2A3D; --kayal-deep: #0C1420; --panel-rgb: 13,21,33; --mist: #D5DEE8; --mist-rgb: 190,205,222;
-  --kasavu: #D6BD8C; --pai: #A9B9CB; --pai-dark: #5B6B7E; --pai-stripe: #7F92A8; --teamA: #D6BD8C; --teamB: #C9566A;
+  --kasavu: #D6BD8C; --pai: #A9B9CB; --pai-dark: #5B6B7E; --pai-stripe: #7F92A8;
   --bg: radial-gradient(120% 90% at 50% 34%, #24384F 0%, #16222F 48%, #0A111A 100%);
   --mat-bg:
     repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px),
@@ -888,11 +890,12 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --mat-edge:
     inset 0 0 0 10px #0F1A27, inset 0 0 0 11.5px #AEB9C6, inset 0 0 0 13px rgba(0,0,0,.4),
     inset 0 0 70px rgba(4,12,24,.55), 0 24px 60px rgba(0,0,0,.55);
-  --mat-ink: #EEF3F8; --mat-black: #EEF3F8; --mat-red: #F29AA4; --mat-t0: #EBD8AE; --mat-t1: #F2B3BE; --mat-blue: #A9C8F5; --mat-green: #A3DDB8;
+  --mat-ink: #EEF3F8; --mat-black: #EEF3F8; --mat-red: #F29AA4; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #A9C8F5; --mat-green: #A3DDB8;
+  --teamA: #6FAFE3; --teamA-rgb: 111,175,227; --teamA-lt: #B4D8F7; --teamA-dk: #1F5E96; --teamB: #DDBB84; --teamB-rgb: 221,187,132; --teamB-lt: #F0DDB8; --teamB-dk: #7A5A1E;
 }
 :root[data-theme="serpentine"] {   /* deep forest green, dark wood and a thin brass line */
   --kayal: #14271F; --kayal-deep: #08120E; --panel-rgb: 9,20,15; --mist: #D5E2DA; --mist-rgb: 188,212,198;
-  --kasavu: #CDB272; --pai: #A8BFAF; --pai-dark: #55705F; --pai-stripe: #7E9686; --teamA: #CDB272; --teamB: #C9566A;
+  --kasavu: #CDB272; --pai: #A8BFAF; --pai-dark: #55705F; --pai-stripe: #7E9686;
   --bg: radial-gradient(120% 90% at 50% 34%, #1E3A2E 0%, #11211A 48%, #060D0A 100%);
   --mat-bg:
     repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px),
@@ -902,7 +905,8 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --mat-edge:
     inset 0 0 0 10px #231A12, inset 0 0 0 11.5px #B89B5E, inset 0 0 0 13px rgba(0,0,0,.4),
     inset 0 0 70px rgba(2,14,9,.55), 0 24px 60px rgba(0,0,0,.55);
-  --mat-ink: #EEF5F0; --mat-black: #EEF5F0; --mat-red: #F29AA4; --mat-t0: #EBD8AE; --mat-t1: #F2B3BE; --mat-blue: #A9C8F5; --mat-green: #B5E3A6;
+  --mat-ink: #EEF5F0; --mat-black: #EEF5F0; --mat-red: #F29AA4; --mat-t0: var(--teamA-lt); --mat-t1: var(--teamB-lt); --mat-blue: #A9C8F5; --mat-green: #B5E3A6;
+  --teamA: #7FC08A; --teamA-rgb: 127,192,138; --teamA-lt: #BDE6C2; --teamA-dk: #256B35; --teamB: #DFB35C; --teamB-rgb: 223,179,92; --teamB-lt: #F3D9A0; --teamB-dk: #7A5510;
 }
 /* the 4-colour deck's suits where they are written on the mat */
 body.four .mat-info .su-D, body.four .center .su-D { color: var(--mat-blue) !important; }

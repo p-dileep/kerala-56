@@ -20,6 +20,9 @@ Asked for by a collaborator. Browser only: no server or engine change.
   `--mat-blue/green`); the fixed `rgba(8,42,48,…)` and `rgba(207,227,226,…)` became `rgba(var(--panel-rgb),…)`
   and `rgba(var(--mist-rgb),…)` with the same values, so Classic is unchanged. Themes: end of the file.
 - Cards, the bid panel and the pop-ups keep their light look in every theme.
+- Each theme has its own pair of team colours (`--teamA`, `--teamB` with `-rgb` for the seat tint, `-lt` for names
+  on dark panels and `-dk` for names on the ivory pop-ups): seats, names, score boxes and chip piles follow it.
+  Classic keeps gold and red.
 
 ## Checks
 - Headless Chrome, local table with bots: two hands with the box ticked ended their auctions without input;

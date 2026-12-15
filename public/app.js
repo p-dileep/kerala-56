@@ -119,6 +119,7 @@
     $('acctBtn').innerHTML = account ? `✓ ${esc(account.name)} · <b>${ratingText(account)}</b>` : T('Sign in');
     $('acctBtn').classList.toggle('in', !!account);
     if (!$('account').classList.contains('hidden')) (acctView === 'board' ? renderBoard : renderAccountPage)();
+    renderBoardSide();
   }
   // the account page's "How the rating works" (src/accounts.js handDelta: BASE 1000, step 24 then 12, weight 2 from 40)
   const RATING_HOW = [
@@ -195,6 +196,30 @@
     $('boardAct').onclick = () => { boardActive = true; renderBoard(); };
     $('boardAll').onclick = () => { boardActive = false; renderBoard(); };
   }
+  // The same list beside the lobby on wide screens (style.css shows #lobbyBoard from 1000px): the top 10 active
+  // ranked players, the signed-in player's own place, and a way into the full page.
+  let boardAskedAt = 0;
+  function askBoard() {
+    if (Date.now() - boardAskedAt < 30000 || !window.matchMedia('(min-width: 1000px)').matches) return;
+    boardAskedAt = Date.now();
+    socket.emit('leaderboard');
+  }
+  function renderBoardSide() {
+    const el = $('lobbyBoard');
+    if (!board) { el.innerHTML = ''; return; }
+    const ranked = board.ranked.filter((r) => r.active || (account && r.id === account.id)), top = ranked.slice(0, 10);
+    const mine = account ? ranked.findIndex((r) => r.id === account.id) : -1;
+    const row = (r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${i + 1}</td><td class="nm">${esc(r.name)}</td><td class="rt">${r.rating}</td></tr>`;
+    const myLine = !account ? T('Sign in to get a rating and a place here.') : mine >= 0 ? T('You are #{0} of {1}.', mine + 1, ranked.length)
+      : account.hands < board.minHands ? T('You have played {0} of the {1} hands needed for a rank.', account.hands, board.minHands) : '';
+    const fresh = board.fresh.filter((r) => r.active).length;
+    el.innerHTML = `<h2>${T('Leaderboard')}</h2>
+      ${top.length ? `<table class="board"><tbody>${top.map(row).join('')}${mine >= 10 ? row(ranked[mine], mine) : ''}</tbody></table>` : `<p class="hint">${T('No ranked players yet. A player gets a rank after {0} rated hands.', board.minHands)}</p>`}
+      ${myLine ? `<p class="side-note">${myLine}</p>` : ''}
+      ${fresh ? `<p class="hint">${T('{0} new players are not ranked yet (rating shown with a ?).', fresh)}</p>` : ''}
+      <button type="button" class="btn small" id="sideBoardBtn">${T('Full leaderboard')}</button>`;
+    $('sideBoardBtn').onclick = openBoard;
+  }
   function openBoard() {
     acctView = 'board';
     if (location.hash !== '#leaderboard') { history.pushState(null, '', '#leaderboard'); acctPushed = true; }
@@ -202,7 +227,8 @@
     renderBoard();
     socket.emit('leaderboard');
   }
-  socket.on('leaderboard', (b) => { if (b) board = b; if (acctView === 'board' && !$('account').classList.contains('hidden')) renderBoard(); });
+  socket.on('leaderboard', (b) => { if (b) board = b; renderBoardSide(); if (acctView === 'board' && !$('account').classList.contains('hidden')) renderBoard(); });
+  socket.on('connect', () => { boardAskedAt = 0; if (!$('lobby').classList.contains('hidden')) askBoard(); });
   $('boardBtn').onclick = openBoard;
   window.addEventListener('popstate', () => {
     acctPushed = false;
@@ -350,6 +376,7 @@
   $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
 
   function show(which) {
+    if (which === 'lobby') askBoard();
     $('lobby').classList.toggle('hidden', which !== 'lobby');
     $('account').classList.toggle('hidden', which !== 'account');
     $('table').classList.toggle('hidden', which !== 'table');

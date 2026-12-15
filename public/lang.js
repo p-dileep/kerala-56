@@ -363,6 +363,7 @@
     'For a bad play': 'മോശം കളിക്ക്',
     'For a good play': 'നല്ല കളിക്ക്',
     'Mute throws': 'ഏറുകൾ കാണിക്കേണ്ട',
+    'Mute sounds': 'ശബ്ദം വേണ്ട',
     'Tap a player to throw something at them.': 'ഒരു കളിക്കാരനെ തൊട്ടാൽ അയാളുടെ നേരെ എറിയാം.',
     'Throw at: {0}': 'എറിയാൻ: {0}',
     'Rotten egg': 'ചീമുട്ട',

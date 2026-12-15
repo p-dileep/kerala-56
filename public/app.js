@@ -403,7 +403,8 @@
     $('reactPanel').innerHTML = rxTarget === null || rxTarget === room.mySeat
       ? `<h4>${T('Stickers')}</h4><div class="row">${RX.stickers.map((s) => `<button class="${/^\p{Extended_Pictographic}/u.test(s.text) ? '' : 'txt'}" data-sticker="${s.id}"${dis}>${s.text}</button>`).join('')}</div>
         <p class="tip">${T('Tap a player to throw something at them.')}</p>
-        <label><input type="checkbox" id="rxMute"${rxMuted() ? ' checked' : ''}> ${T('Mute throws')}</label>`
+        <label><input type="checkbox" id="rxMute"${rxMuted() ? ' checked' : ''}> ${T('Mute throws')}</label>
+        <label><input type="checkbox" id="rxSound"${sndMuted() ? ' checked' : ''}> ${T('Mute sounds')}</label>`
       : `<h4 class="who">${T('Throw at: {0}', esc(room.seats[rxTarget].name))}</h4>
         <h4>${T('For a bad play')}</h4><div class="row bad">${row('bad')}</div>
         <h4>${T('For a good play')}</h4><div class="row good">${row('good')}</div>`;
@@ -428,6 +429,7 @@
   $('reactPanel').onclick = (e) => {
     const b = e.target.closest('button');
     if (e.target.id === 'rxMute') { store.set('g56mute', e.target.checked ? '1' : ''); return; }
+    if (e.target.id === 'rxSound') { store.set('g56sound', e.target.checked ? 'off' : ''); return; }
     if (!b || b.disabled) return;
     const to = rxTarget;
     closeReactPanel();
@@ -465,6 +467,64 @@
   const play = (el, frames, opts) => el.animate(frames, { fill: 'both', ...opts }).finished.catch(() => {});   // both: a delayed piece waits in its first frame
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not allowed here */ } };
+  // ---- sounds for the throws, made in the browser (Web Audio, no files). Own mute switch (g56sound = 'off').
+  const sndMuted = () => store.get('g56sound', '') === 'off';
+  let actx = null;
+  const ac = () => {
+    if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; actx = new C(); }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    return actx;
+  };
+  document.addEventListener('pointerdown', () => { if (!sndMuted()) ac(); }, { once: true });   // browsers allow sound only after a tap
+  let noiseBuf = null;
+  const noise = (c) => {
+    if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const s = c.createBufferSource(); s.buffer = noiseBuf; s.loop = true; return s;
+  };
+  // one envelope-shaped voice: noise (through a filter) or a tone, with an optional pitch/filter sweep
+  function voice(c, out, { t = 0, dur = .2, vol = .5, type = 'noise', f = 1000, f2 = f, q = 1, filt = 'bandpass', atk = .005 }) {
+    const t0 = c.currentTime + t, g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + atk);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    g.connect(out);
+    let src;
+    if (type === 'noise') {
+      src = noise(c);
+      const bq = c.createBiquadFilter(); bq.type = filt; bq.Q.value = q;
+      bq.frequency.setValueAtTime(f, t0); bq.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+      src.connect(bq); bq.connect(g);
+    } else {
+      src = c.createOscillator(); src.type = type;
+      src.frequency.setValueAtTime(f, t0); src.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+      src.connect(g);
+    }
+    src.start(t0); src.stop(t0 + dur + .05);
+  }
+  const SFX = {
+    whoosh: [{ dur: .32, vol: .25, f: 300, f2: 2200, q: 2 }],
+    lob: [{ dur: .5, vol: .12, f: 500, f2: 1400, q: 1.5 }],
+    thud: [{ dur: .3, vol: .9, type: 'sine', f: 140, f2: 40 }, { dur: .06, vol: .5, f: 2500, filt: 'highpass' }, { t: .02, dur: .12, vol: .35, f: 1800, f2: 900, q: 3 }],
+    splat: [{ dur: .25, vol: .7, f: 900, f2: 200, filt: 'lowpass' }, { dur: .18, vol: .5, type: 'sine', f: 220, f2: 60 }],
+    slap: [{ dur: .07, vol: .8, f: 3000, filt: 'highpass' }, { dur: .1, vol: .5, f: 900, q: 2 }],
+    slapHard: [{ dur: .1, vol: 1, f: 2500, filt: 'highpass' }, { dur: .14, vol: .7, f: 700, q: 2 }, { dur: .15, vol: .5, type: 'sine', f: 160, f2: 60 }],
+    splash: [{ dur: .9, vol: .7, f: 3000, f2: 400, filt: 'lowpass', atk: .02 }, { t: .05, dur: .6, vol: .3, f: 6000, f2: 2000, filt: 'highpass' }],
+    sizzle: [{ dur: 1.6, vol: .18, f: 5000, filt: 'highpass', atk: .1 }, { t: .3, dur: 1.2, vol: .12, f: 7000, filt: 'highpass', atk: .1 }],
+    chime: [0, .12, .24].map((t, i) => ({ t, dur: 1.2, vol: .22, type: 'sine', f: [1047, 1319, 1568][i] })),
+    sparkle: [0, .07, .14, .21, .28].map((t, i) => ({ t, dur: .35, vol: .12, type: 'triangle', f: 1800 + i * 300 })),
+    clap: [{ dur: .06, vol: .5, f: 1400, q: 1 }, { t: .012, dur: .05, vol: .35, f: 2200, q: 1 }, { t: .025, dur: .06, vol: .3, f: 1000, q: 1 }],
+    slurp: [{ dur: .5, vol: .3, f: 300, f2: 1400, q: 6, atk: .05 }, { t: .55, dur: .25, vol: .2, type: 'sine', f: 500, f2: 900 }],
+    boom: [{ dur: .5, vol: .7, f: 1500, f2: 100, filt: 'lowpass' }, { dur: .4, vol: .5, type: 'sine', f: 90, f2: 35 },
+      ...Array.from({ length: 8 }, (_, i) => ({ t: .15 + i * .07 + Math.random() * .04, dur: .03, vol: .25, f: 4000, filt: 'highpass' }))],
+    pop: [{ dur: .12, vol: .35, type: 'sine', f: 500, f2: 1000 }]
+  };
+  function sfx(name) {
+    if (sndMuted() || !SFX[name]) return;
+    const c = ac();
+    if (!c || c.state !== 'running') return;
+    const out = c.createGain(); out.gain.value = .6; out.connect(c.destination);
+    SFX[name].forEach((v) => voice(c, out, v));
+  }
   const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1; return [dx / n, dy / n]; };
   const rnd = (lo, hi) => lo + Math.random() * (hi - lo);
   function bit(cls, css = {}, html = '', life = 4000) { const el = fxEl(html, cls, life); Object.assign(el.style, css); return el; }
@@ -493,6 +553,7 @@
   }
   // pull back, then throw hard: the item speeds up all the way and is biggest on arrival
   async function hurl(el, a, b, { spin = 0, ms = 360, grow = 1.3, lean = 0 } = {}) {
+    sfx('whoosh');
     const d = unit(a, b), back = [a[0] - d[0] * 18, a[1] - d[1] * 18];
     await play(el, [{ transform: tf(a, .55, lean), opacity: 0 }, { transform: tf(a, .7, lean), opacity: 1, offset: .25 }, { transform: tf(back, .85, lean - spin * .04) }], { duration: 200, easing: 'ease-out' });
     const mid = [(back[0] + b[0]) / 2, Math.min(back[1], b[1]) - 26];
@@ -569,6 +630,7 @@
   }
   // a gentle throw for the kind items: a high, slow arc, no impact
   function loft(el, a, b, { ms = 850, lift = 70, s0 = .6, s1 = 1.15, r0 = -14, r1 = 6 } = {}) {
+    sfx('lob');
     const mid = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - lift];
     return play(el, [{ transform: tf(a, s0, r0), opacity: 0 }, { transform: tf(a, s0, r0), opacity: 1, offset: .08, easing: 'cubic-bezier(.2,.7,.5,1)' },
       { transform: tf(mid, (s0 + s1) / 2 + .1, -r0 * .5), opacity: 1, offset: .55, easing: 'cubic-bezier(.4,0,.7,.6)' }, { transform: tf(b, s1, r1), opacity: 1 }], { duration: ms });
@@ -582,7 +644,7 @@
       const size = clampTo(rb.width * .5, 44, 64), el = icon(x, size);
       const hit = [b[0] - d[0] * rb.width * .12, b[1] - rb.height * .18];
       await hurl(el, a, hit, { spin: 540 });
-      buzz(45); knockSeat(to, d, 18); shakeTable(6); ringAt(hit, size * 1.5);
+      sfx('thud'); buzz(45); knockSeat(to, d, 18); shakeTable(6); ringAt(hit, size * 1.5);
       await play(el, [{ transform: tf(hit, 1.3, 540) }, { transform: tf([hit[0] + d[0] * 3, hit[1] + d[1] * 3], 1.5, 540), offset: .45 }, { transform: tf(hit, 1.3, 540) }], { duration: 95 });   // the hard stop
       const up = [hit[0] - d[0] * 8, hit[1] - 30];
       await play(el, [{ transform: tf(hit, 1.3, 540), easing: 'cubic-bezier(.15,.8,.4,1)' }, { transform: tf(up, 1.2, 585) }], { duration: 170 });
@@ -607,7 +669,7 @@
       const col = (y, sy, o = 1) => ({ transform: `translate(${b[0]}px, ${y}px) scale(1, ${sy})`, opacity: o });
       play(sheet, [{ ...col(top, .05), easing: 'cubic-bezier(.5,0,1,.6)' }, { ...col(top, 1), offset: .22 }, { ...col(top, 1), offset: .62, easing: 'ease-in' }, col(top + h, 0, .8)], { duration: 640 }).then(() => sheet.remove());
       await wait(140);
-      buzz(60); knockSeat(to, [0, 1], 10, 0); shakeTable(4);
+      sfx('splash'); buzz(60); knockSeat(to, [0, 1], 10, 0); shakeTable(4);
       const sp = icon(RX.fx.water, clampTo(rb.width * 1.05, 64, 110));
       play(sp, [{ transform: tf(b, .35), opacity: 1, easing: 'cubic-bezier(.1,.8,.3,1)' }, { transform: tf(b, 1.15), opacity: 1, offset: .35 }, { transform: tf([b[0], b[1] + 8], 1.35), opacity: 0 }], { duration: 620 }).then(() => sp.remove());
       for (let i = 0; i < 16; i++) {
@@ -630,7 +692,7 @@
       const hit = [b[0] - d[0] * rb.width * .1, b[1] - rb.height * .14];
       await hurl(el, a, hit, { spin: 400, grow: 1.2 });
       el.remove();
-      buzz(30); knockSeat(to, d, 11, 3); shakeTable(3); ringAt(hit, size * 1.2);
+      sfx('splat'); buzz(30); knockSeat(to, d, 11, 3); shakeTable(3); ringAt(hit, size * 1.2);
       burst(7, () => bit('eggshell'), hit, [.05, .95], [24, 60], [50, 100], [500, 850], [-500, 500], [1, .8]);
       burst(7, () => bit('drop yolk'), hit, [.1, .9], [18, 50], [40, 80], [450, 750], [-60, 60], [.8, .5]);
       // splats wide, then slides slowly down the seat
@@ -647,7 +709,7 @@
       await hurl(el, a, hit, { spin: 320, grow: 1.25 });
       await play(el, [{ transform: `translate(${hit[0]}px, ${hit[1]}px) scale(1.25, 1.25) rotate(320deg)` }, { transform: `translate(${hit[0]}px, ${hit[1]}px) scale(1.6, .9) rotate(320deg)` }], { duration: 60 });   // squashed flat
       el.remove();
-      buzz(35); knockSeat(to, d, 13, 3); shakeTable(4);
+      sfx('splat'); buzz(35); knockSeat(to, d, 13, 3); shakeTable(4);
       burst(16, () => bit('drop pulp'), hit, [0, 2], [30, 84], [20, 70], [500, 900], [-90, 90], [.8, .5]);
       burst(7, () => bit('seed'), hit, [0, 2], [20, 60], [30, 70], [500, 800], [-300, 300], [1, .8]);
       const sp = icon(RX.fx.tomato, clampTo(rb.width * .95, 64, 108));
@@ -669,7 +731,7 @@
           await play(el, [{ transform: tf(p, 1.3, rot), easing: 'cubic-bezier(.2,.8,.4,1)' }, { transform: tf(back, 1.4, rot - s * 80), offset: .6, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: tf(q, 1.3, rot + s * 30) }], { duration: hard ? 360 : 270 });
           p = q; rot += s * 30;
         }
-        buzz(hard ? 55 : 30); knockSeat(to, [s, .15], hard ? 26 : 16, hard ? 9 : 6); shakeTable(hard ? 6 : 3); powAt(p, size * (hard ? 1.9 : 1.4));
+        sfx(hard ? 'slapHard' : 'slap'); buzz(hard ? 55 : 30); knockSeat(to, [s, .15], hard ? 26 : 16, hard ? 9 : 6); shakeTable(hard ? 6 : 3); powAt(p, size * (hard ? 1.9 : 1.4));
         await play(el, [{ transform: tf(p, 1.3, rot) }, { transform: tf([p[0] + s * 4, p[1] + 2], 1.5, rot), offset: .45 }, { transform: tf(p, 1.3, rot) }], { duration: hard ? 120 : 85 });
       }
       seeStars(b, rb);
@@ -685,7 +747,7 @@
       knockSeat(to, [0, 1], 5, 0);
       play(el, [{ transform: tf(b, 1.25, 300), opacity: 1 }, { transform: tf(b, 1.4, 290), opacity: 1, offset: .3 }, { transform: tf(b, .2, 340), opacity: 0 }], { duration: 420 }).then(() => el.remove());   // down the hatch
       await wait(300);
-      buzz([25, 50, 25, 50, 25, 50, 25, 50, 40]);
+      sfx('sizzle'); buzz([25, 50, 25, 50, 25, 50, 25, 50, 40]);
       cover('hot', b, rb, 2700, 3); shiverSeat(to, 2400);
       for (let i = 0; i < 16; i++) {   // flames along the top of the seat
         const f = bit('flame', {}, '', 6000), p = [rnd(rb.left + 8, rb.right - 8), rb.top + 5], sw = rnd(-6, 6), s = rnd(.8, 1.5);
@@ -709,7 +771,7 @@
       await loft(el, a, over, { ms: 900, lift: 70, s1: 1.25, r0: -25, r1: 6 });
       const sq = (p, sx, sy, r) => `translate(${p[0]}px, ${p[1]}px) scale(${sx}, ${sy}) rotate(${r}deg)`;
       await play(el, [{ transform: sq(over, 1.25, 1.25, 6), easing: 'cubic-bezier(.5,0,.8,.5)' }, { transform: sq([b[0], b[1] + 4], 1.12, .9, 0), offset: .55, easing: 'ease-out' }, { transform: sq([b[0], b[1] - 6], .98, 1.04, -3), offset: .78 }, { transform: sq(b, 1, 1, 0) }], { duration: 520 });
-      buzz(20); hopSeat(to); cover('glow', b, rb, 4300, 6);
+      sfx('chime'); buzz(20); hopSeat(to); cover('glow', b, rb, 4300, 6);
       shower(16, () => bit('petal', {}, '', 9000), rb, { span: 2600 });
       sparkle(8, rb, 3200);
       await linger(el, b, 4300);
@@ -721,7 +783,7 @@
       const sq = (p, sx, sy) => `translate(${p[0]}px, ${p[1]}px) scale(${sx}, ${sy}) rotate(0deg)`;
       // shaken out wide, then laid over the shoulders
       await play(el, [{ transform: sq(over, 1.2, 1.2) }, { transform: sq([over[0], over[1] - 8], 1.6, .85), offset: .35, easing: 'ease-in' }, { transform: sq(b, .95, 1.18), offset: .72, easing: 'ease-out' }, { transform: sq(b, 1, 1) }], { duration: 620, easing: 'ease-out' });
-      buzz(20); hopSeat(to); cover('glow', b, rb, 4300, 6);
+      sfx('chime'); buzz(20); hopSeat(to); cover('glow', b, rb, 4300, 6);
       sparkle(14, rb, 3400);
       await linger(el, b, 4300, 1, 1.5);
     },
@@ -732,7 +794,7 @@
       const rays = bit('rays', { width: `${R}px`, height: `${R}px`, margin: `${-R / 2}px 0 0 ${-R / 2}px` }, '', 9000);   // light behind it, turning
       play(rays, [{ transform: tf(high, .2, 0), opacity: 0 }, { transform: tf(high, 1, 40), opacity: .9, offset: .12 }, { transform: tf(high, 1, 90), opacity: .9, offset: .22 }, { transform: tf(top, 1.1, 260), opacity: .65, offset: .6 }, { transform: tf(top, 1.25, 440), opacity: 0 }], { duration: 4600 }).then(() => rays.remove());
       await wait(420);   // hangs in the light for a moment
-      setTimeout(() => { buzz(25); knockSeat(to, [0, 1], 6, 0); sparkle(8, rb, 300, 6); }, 280);
+      setTimeout(() => { sfx('chime'); sfx('sparkle'); buzz(25); knockSeat(to, [0, 1], 6, 0); sparkle(8, rb, 300, 6); }, 280);
       const sq = (p, sx, sy) => `translate(${p[0]}px, ${p[1]}px) scale(${sx}, ${sy}) rotate(0deg)`;
       await play(el, [{ transform: sq(high, 1.3, 1.3), easing: 'cubic-bezier(.6,0,1,.6)' }, { transform: sq([top[0], top[1] + 3], 1.25, .85), offset: .4, easing: 'cubic-bezier(.1,.7,.4,1)' }, { transform: sq([top[0], top[1] - 14], 1.05, 1.12), offset: .6, easing: 'cubic-bezier(.6,0,1,.6)' },
         { transform: sq(top, 1.12, .95), offset: .78, easing: 'ease-out' }, { transform: sq([top[0], top[1] - 5], 1.1, 1.1), offset: .89, easing: 'ease-in' }, { transform: sq(top, 1.1, 1.1) }], { duration: 700 });
@@ -756,6 +818,7 @@
       shower(22, (i) => bit('confetti', { background: ['#F4A23C', '#FBF6E9', '#D9A93A', '#C2394A', '#6FB53A', '#4FA3E0'][i % 6] }, '', 7000), rb, { over: 70, span: 1300, ms: [1300, 2100], spread: .8 });
       for (let k = 0; k < beats; k++) {
         hands.forEach(([h, p, s, r], j) => {
+          if (!j) sfx('clap');
           play(h, [{ transform: tf(p, s, r) }, { transform: tf(p, s * 1.32, r), offset: .35, easing: 'ease-out' }, { transform: tf(p, s, r) }], { duration: beat - 20, delay: j * 30 });
           burst(3, () => bit('tick'), [p[0], p[1] - size * .3], [.2, .8], [16, 30], [0, 6], [260, 360], [0, 0], [1, .6]);
         });
@@ -769,7 +832,7 @@
       await loft(el, a, [spot[0], spot[1] - 18], { ms: 950, lift: 40, s1: 1.15, r0: 0, r1: 0 });   // carried in level: not a drop spilled
       const sq = (p, sx, sy) => `translate(${p[0]}px, ${p[1]}px) scale(${sx}, ${sy}) rotate(0deg)`;
       await play(el, [{ transform: sq([spot[0], spot[1] - 18], 1.15, 1.15), easing: 'ease-in' }, { transform: sq(spot, 1.2, 1), offset: .5, easing: 'ease-out' }, { transform: sq([spot[0], spot[1] - 4], 1.1, 1.15), offset: .75 }, { transform: sq(spot, 1.1, 1.1) }], { duration: 300 });
-      buzz(15); cover('glow', b, rb, 4200, 6);
+      sfx('slurp'); buzz(15); cover('glow', b, rb, 4200, 6);
       setTimeout(() => hopSeat(to, 5, 3), 500);
       wisps('puff steam', 10, () => [spot[0] + rnd(-size * .2, size * .2), spot[1] - size * .35], { span: 3200, rise: [30, 54], drift: 8 });
       for (let i = 0; i < 5; i++) {   // they love it
@@ -787,7 +850,7 @@
         const col = COLS[(k * 2 + 1) % COLS.length], deg = Math.atan2(p[1] - a[1], p[0] - a[0]) * 180 / Math.PI + 90, rk = bit('rocket', { background: `linear-gradient(${col}, rgba(255,255,255,0))` }, '', 6000);
         await play(rk, [{ transform: tf(a, .6, deg), opacity: 0 }, { transform: tf(a, 1, deg), opacity: 1, offset: .1 }, { transform: tf(p, 1, deg), opacity: 1 }], { duration: 430, easing: 'cubic-bezier(.2,.7,.4,1)' });
         rk.remove();
-        buzz(25); ringAt(p, 46);
+        sfx('boom'); buzz(25); ringAt(p, 46);
         if (!k) { const pic = icon(x, clampTo(rb.width, 80, 130), '', 6000); play(pic, [{ transform: tf(p, .15, 0), opacity: 1, easing: 'ease-out' }, { transform: tf(p, 1.25, 20), opacity: .95, offset: .45 }, { transform: tf([p[0], p[1] + 10], 1.45, 30), opacity: 0 }], { duration: 950 }).then(() => pic.remove()); cover('glow', b, rb, 1900, 6); hopSeat(to, 6, 2); }
         const n = k ? 16 : 22, R = Math.max(46, rb.width * (k ? .5 : .7));
         for (let i = 0; i < n; i++) {   // an outer ring that droops as it dies, and a tighter inner one
@@ -811,6 +874,7 @@
     const s = RX.stickers.find((x) => x.id === id), r = seatBox(from);
     if (!s || !r) return;
     const el = fxEl(esc(s.text), 'sticker');
+    sfx('pop');
     const p = [r.left + r.width / 2, r.top + 4];
     el.animate([{ transform: `${at(p, .2)} translate(-50%, -100%)`, opacity: 0 }, { transform: `${at(p, 1.1)} translate(-50%, -100%)`, opacity: 1, offset: .1 },
       { transform: `${at(p, 1)} translate(-50%, -100%)`, offset: .18 }, { transform: `${at(p, 1)} translate(-50%, -100%)`, opacity: 1, offset: .85 },

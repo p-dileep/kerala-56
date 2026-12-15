@@ -136,6 +136,7 @@
     'Choose a bot for this seat': 'ഈ സീറ്റിലേക്ക് ഒരു ബോട്ടിനെ തിരഞ്ഞെടുക്കൂ',
     'The table is set to {0}: every bot plays that way, whatever its own character.': 'ടേബിൾ {0} രീതിയിലാണ്: സ്വന്തം സ്വഭാവം എന്തായാലും എല്ലാ ബോട്ടും അങ്ങനെ കളിക്കും.',
     'Meet the bots': 'ബോട്ടുകളെ പരിചയപ്പെടാം',
+    "What's new": 'പുതിയതെന്ത്',
     'The host of a table can choose the bot for each seat before the first deal.': 'ആദ്യ കളിക്കു മുമ്പ് ഓരോ സീറ്റിലേക്കും ബോട്ടിനെ ഹോസ്റ്റിന് തിരഞ്ഞെടുക്കാം.',
     'Bold': 'ധൈര്യം',
     'Steady': 'മിതം',

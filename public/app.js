@@ -1708,7 +1708,16 @@
         : html;
     }).join('');
     h.querySelectorAll('[data-card]').forEach((b) => (b.onclick = () => socket.emit('play', { cardId: b.dataset.card })));
+    // only one card I may play: play it for me after a short look
+    if (active && legal.size === 1) {
+      const k = `${g.handNo}:${g.trickNo}:${g.trick.cards.length}`, id = [...legal][0];
+      if (k !== onlyCardKey) {
+        onlyCardKey = k;
+        setTimeout(() => { const n = room && room.game; if (n && n.phase === 'playing' && n.turn === room.mySeat && `${n.handNo}:${n.trickNo}:${n.trick.cards.length}` === k) socket.emit('play', { cardId: id }); }, 700);
+      }
+    }
   }
+  let onlyCardKey = null;
 
   // People forget to play: 5 seconds into my turn to play a card, a "Your turn" banner pulses over my hand,
   // the cards I may play bob, and a phone buzzes, until I play.

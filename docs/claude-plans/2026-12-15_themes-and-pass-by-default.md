@@ -12,7 +12,8 @@ Asked for by a collaborator. Browser only: no server or engine change.
 - The same at every table, bots or humans.
 
 ## Themes
-- "Classic" is the look as it was. Others so far: Aurora, Noir. A per-player choice (`.theme-sel` in the
+- "Classic" is the look as it was. Others: Aurora, Noir, Brahmaputra (slate and river blue) and Serpentine
+  (deep forest green), the last two named after the river and the lake at IIT Guwahati. A per-player choice (`.theme-sel` in the
   lobby and in the table's side panel, localStorage `g56theme`, `data-theme` on `<html>`).
 - public/style.css: the colours a theme changes are variables on `:root` (new: `--bg`, `--panel-rgb`,
   `--mist-rgb`, `--pai-stripe`, `--mat-bg`, `--mat-edge`, `--mat-ink`, `--mat-red`, `--mat-t0/t1`,

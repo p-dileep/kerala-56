@@ -876,6 +876,34 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
     inset 0 0 70px rgba(0,0,0,.7), 0 24px 60px rgba(0,0,0,.65);
   --mat-ink: #F3EFE6; --mat-black: #F3EFE6; --mat-red: #FF7B86; --mat-t0: #F0DDA8; --mat-t1: #FF9AA5; --mat-blue: #9CC4FF; --mat-green: #8FD9A8;
 }
+:root[data-theme="brahmaputra"] {   /* slate and river blue, a thin silver line round the table */
+  --kayal: #1B2A3D; --kayal-deep: #0C1420; --panel-rgb: 13,21,33; --mist: #D5DEE8; --mist-rgb: 190,205,222;
+  --kasavu: #D6BD8C; --pai: #A9B9CB; --pai-dark: #5B6B7E; --pai-stripe: #7F92A8; --teamA: #D6BD8C; --teamB: #C9566A;
+  --bg: radial-gradient(120% 90% at 50% 34%, #24384F 0%, #16222F 48%, #0A111A 100%);
+  --mat-bg:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.08), transparent 62%),
+    radial-gradient(ellipse at 50% 45%, #34566F 0%, #284660 55%, #1A3147 100%);
+  --mat-edge:
+    inset 0 0 0 10px #0F1A27, inset 0 0 0 11.5px #AEB9C6, inset 0 0 0 13px rgba(0,0,0,.4),
+    inset 0 0 70px rgba(4,12,24,.55), 0 24px 60px rgba(0,0,0,.55);
+  --mat-ink: #EEF3F8; --mat-black: #EEF3F8; --mat-red: #F29AA4; --mat-t0: #EBD8AE; --mat-t1: #F2B3BE; --mat-blue: #A9C8F5; --mat-green: #A3DDB8;
+}
+:root[data-theme="serpentine"] {   /* deep forest green, dark wood and a thin brass line */
+  --kayal: #14271F; --kayal-deep: #08120E; --panel-rgb: 9,20,15; --mist: #D5E2DA; --mist-rgb: 188,212,198;
+  --kasavu: #CDB272; --pai: #A8BFAF; --pai-dark: #55705F; --pai-stripe: #7E9686; --teamA: #CDB272; --teamB: #C9566A;
+  --bg: radial-gradient(120% 90% at 50% 34%, #1E3A2E 0%, #11211A 48%, #060D0A 100%);
+  --mat-bg:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.07), transparent 62%),
+    radial-gradient(ellipse at 50% 45%, #2F5E4B 0%, #234A3A 55%, #163428 100%);
+  --mat-edge:
+    inset 0 0 0 10px #231A12, inset 0 0 0 11.5px #B89B5E, inset 0 0 0 13px rgba(0,0,0,.4),
+    inset 0 0 70px rgba(2,14,9,.55), 0 24px 60px rgba(0,0,0,.55);
+  --mat-ink: #EEF5F0; --mat-black: #EEF5F0; --mat-red: #F29AA4; --mat-t0: #EBD8AE; --mat-t1: #F2B3BE; --mat-blue: #A9C8F5; --mat-green: #B5E3A6;
+}
 /* the 4-colour deck's suits where they are written on the mat */
 body.four .mat-info .su-D, body.four .center .su-D { color: var(--mat-blue) !important; }
 body.four .mat-info .su-C, body.four .center .su-C { color: var(--mat-green) !important; }

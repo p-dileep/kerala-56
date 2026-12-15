@@ -297,6 +297,8 @@
     'Classic': 'ക്ലാസിക്',
     'Aurora': 'അറോറ',
     'Noir': 'നോയർ',
+    'Brahmaputra': 'ബ്രഹ്മപുത്ര',
+    'Serpentine': 'സെർപന്റൈൻ',
     'Full leaderboard': 'മുഴുവൻ ലീഡർബോർഡ്',
     'Sign in to get a rating and a place here.': 'റേറ്റിങ്ങും ഇവിടെ ഒരു സ്ഥാനവും കിട്ടാൻ സൈൻ ഇൻ ചെയ്യൂ.',
     '{0} new players are not ranked yet (rating shown with a ?).': '{0} പുതിയ കളിക്കാർക്ക് ഇതുവരെ റാങ്ക് ആയിട്ടില്ല (റേറ്റിങ്ങിനൊപ്പം ? കാണും).',

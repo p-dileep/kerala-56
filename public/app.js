@@ -914,7 +914,7 @@
   const setDeck = (on) => { document.body.classList.toggle('four', on); $('deckBtn').textContent = on ? T('2-colour deck') : T('4-colour deck'); };
   setDeck(store.get('g56deck', '') === '4');
   // theme: Classic or one of the others, a per-player option (style.css, "themes"); both lists stay in step
-  const THEMES = ['classic', 'aurora', 'noir'];
+  const THEMES = ['classic', 'aurora', 'noir', 'brahmaputra', 'serpentine'];
   function setTheme(t) {
     const th = THEMES.includes(t) ? t : 'classic';
     if (th === 'classic') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = th;

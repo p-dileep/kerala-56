@@ -97,6 +97,7 @@
     if (location.search !== `?room=${r.code}`) history.replaceState(null, '', `?room=${r.code}`);
     show('table');
     render();
+    autoPassStep();
     if (shedding.size && !smashQueued) kunukkuSmash();
     reviewArrived();
   });
@@ -912,6 +913,15 @@
   // four-colour deck: a per-player option, remembered in the browser
   const setDeck = (on) => { document.body.classList.toggle('four', on); $('deckBtn').textContent = on ? T('2-colour deck') : T('4-colour deck'); };
   setDeck(store.get('g56deck', '') === '4');
+  // theme: Classic or one of the others, a per-player option (style.css, "themes"); both lists stay in step
+  const THEMES = ['classic', 'aurora', 'noir'];
+  function setTheme(t) {
+    const th = THEMES.includes(t) ? t : 'classic';
+    if (th === 'classic') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = th;
+    document.querySelectorAll('.theme-sel').forEach((el) => { el.value = th; });
+  }
+  setTheme(store.get('g56theme', 'classic'));
+  document.querySelectorAll('.theme-sel').forEach((el) => (el.onchange = () => { store.set('g56theme', el.value); setTheme(el.value); }));
   $('botsBtn').onclick = () => openModal(`<h2>${T('Meet the bots')}</h2>${botCards(false)}<div class="row"><button class="btn" data-close>${T('Close')}</button></div>`, true);
   $('deckBtn').onclick = () => { const on = !document.body.classList.contains('four'); store.set('g56deck', on ? '4' : '2'); setDeck(on); };
   // language: English or Malayalam, a per-player option (lang.js); everything on screen is redrawn
@@ -1217,6 +1227,25 @@
   $('bidMinus').onclick = () => { bidVal = Math.max(bidVal - 1, room.game.legal.bid.minBid); renderBidPanel(); };
   $('bidPlus').onclick = () => { bidVal = Math.min(bidVal + 1, 56); renderBidPanel(); };
   $('passBtn').onclick = () => socket.emit('bid', { type: 'pass' });
+  // "Pass by default": ticked while the others call, it passes for me on each of my turns for the rest of this
+  // hand (it works with the tab in the background). It switches itself off with the next hand, and when a
+  // pass is not allowed (I must open) or the decision is mine alone (my own raise window).
+  let autoPass = false, autoPassHand = null, autoPassSent = '';
+  function autoPassStep() {
+    const g = room && room.game, seated = room && room.mySeat != null, auction = !!(g && seated && (g.phase === 'bidding' || g.phase === 'selfraise'));
+    if (!auction || g.handNo !== autoPassHand) { autoPass = false; autoPassHand = g ? g.handNo : null; }
+    const myTurn = auction && g.turn === room.mySeat;
+    if (autoPass && myTurn) {
+      const key = `${g.handNo}:${g.bidding.actions.length}`;
+      if (g.phase === 'bidding' && g.legal && g.legal.bid && g.legal.bid.pass) {
+        if (key !== autoPassSent) { autoPassSent = key; socket.emit('bid', { type: 'pass' }); }
+      } else { autoPass = false; toast(T('Pass by default is off: this call is yours to make'), 4000); }
+    }
+    $('autoPass').classList.toggle('hidden', !auction || (myTurn && !autoPass));
+    $('autoPass').classList.toggle('on', autoPass);
+    $('autoPassBox').checked = autoPass;
+  }
+  $('autoPassBox').onchange = (e) => { autoPass = e.target.checked; autoPassStep(); };
   $('doubleBtn').onclick = () => socket.emit('bid', { type: 'double' });
   $('redoubleBtn').onclick = () => socket.emit('bid', { type: 'redouble' });
 

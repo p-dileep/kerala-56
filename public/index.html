@@ -24,7 +24,7 @@
 <!-- Lobby -->
 <main id="lobby" class="screen">
   <div class="lobby-card">
-    <div class="lobby-top"><button type="button" id="boardBtn" class="btn small acct-btn" data-t>Leaderboard</button><button type="button" id="acctBtn" class="btn small acct-btn"></button></div>
+    <div class="lobby-top"><select class="theme-sel" aria-label="Theme" title="Theme" data-t="title aria"><option value="classic" data-t>Classic</option><option value="aurora" data-t>Aurora</option><option value="noir" data-t>Noir</option></select><button type="button" id="boardBtn" class="btn small acct-btn" data-t>Leaderboard</button><button type="button" id="acctBtn" class="btn small acct-btn"></button></div>
     <h1 class="wordmark"><span class="num">56</span><span class="ml">അമ്പത്തിയാറ്</span><button type="button" class="btn small ghost lang-btn" lang="ml">മലയാളം</button></h1>
     <p class="lede" data-t>Two teams, two packs, 56 points. Type your name, walk into the 6-player or 8-player table, and pick a seat. Bots fill any empty seats.</p>
     <label class="field">
@@ -160,6 +160,8 @@
   </section>
 
   <section id="hand" class="hand" aria-label="Your cards" data-t="aria"></section>
+  <!-- my auction, while the others call: pass for me on each of my turns for the rest of this hand (app.js autoPass) -->
+  <label id="autoPass" class="auto-pass hidden"><input type="checkbox" id="autoPassBox"><span data-t>Pass by default</span></label>
 
   <aside id="rail" class="rail">
     <div class="rail-head">
@@ -170,6 +172,7 @@
       <button id="concedeBtn" class="btn small ghost hidden" title="Give up this hand: your team pays the chips as a loss" data-t="text title">Concede</button>
       <button id="botsBtn" class="btn small ghost" data-t>Meet the bots</button>
       <button id="deckBtn" class="btn small ghost" title="Switch between the two-colour and four-colour deck (diamonds blue, clubs green)" data-t="title">4-colour deck</button>
+      <select class="theme-sel" aria-label="Theme" title="Theme" data-t="title aria"><option value="classic" data-t>Classic</option><option value="aurora" data-t>Aurora</option><option value="noir" data-t>Noir</option></select>
       <button type="button" class="btn small ghost lang-btn" lang="ml">മലയാളം</button>
       <button id="leaveBtn" class="btn small ghost" data-t>Leave table</button>
     </div>

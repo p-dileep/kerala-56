@@ -122,6 +122,7 @@
     if (!$('account').classList.contains('hidden')) (acctView === 'board' ? renderBoard : acctView === 'friends' ? renderFriends : renderAccountPage)();
     renderBoardSide();
     askFollowing();
+    recapButton();
   }
   // the account page's "How the rating works" (src/accounts.js handDelta: BASE 1000, step 24 then 12, weight 2 from 40)
   const RATING_HOW = [
@@ -347,6 +348,93 @@
       <div class="row pf-acts">${p.canFollow ? `${p.followsMe ? `<em class="pf-fm">${T(p.following ? 'Friend' : 'Follows you')}</em>` : ''}${pr ? goBtns(pr) : ''}${folBtn(p.id, p.following)}` : ''}
         ${!account && followsOn ? `<em class="pf-fm">${T('Sign in to follow players.')}</em>` : ''}<button type="button" class="btn" data-close>${T('Close')}</button></div></div>`;
   }
+  // ---- The year's recap (src/recap.js): a run of cards for the signed-in player, opened from the lobby button.
+  // Shown until the end of January after the year. The numbers come from the server; the wording is here.
+  const RECAP_UNTIL = Date.parse('2027-02-01');
+  let recap = null, recapAt = 0;
+  const recapSeenKey = () => `g56recap26:${account ? account.id : 0}`;
+  function recapButton() {
+    const on = !!account && Date.now() < RECAP_UNTIL;
+    $('recapBtn').classList.toggle('hidden', !on);
+    $('recapBtn').classList.toggle('fresh', on && !store.get(recapSeenKey(), ''));
+  }
+  const dayText = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString(document.documentElement.lang === 'ml' ? 'ml-IN' : 'en-GB', { day: 'numeric', month: 'long' });
+  function recapSlides(r) {
+    const pc = (a, b) => (b ? Math.round(100 * a / b) : 0), won = pc(r.won, r.hands), made = pc(r.made, r.called), rate = pc(r.called, r.hands);
+    const who = (e) => `<b>${esc(e.bot ? Lang.botName(e.name) : e.name)}</b>`;
+    if (r.hands < 5) return [{ big: r.hands, label: T('hands played in {0}', r.year), lines: [T('Your recap fills up as you play. Come back after a few more hands.')] }];
+    // local hour: the server counts by UTC hour
+    const shift = Math.round(-new Date().getTimezoneOffset() / 60), hours = r.hours.map((_, i) => r.hours[((i - shift) % 24 + 24) % 24]);
+    const peak = hours.indexOf(Math.max(...hours)), clock = `${peak % 12 || 12} ${peak < 12 ? 'am' : 'pm'}`;
+    const owl = peak >= 22 || peak < 5 ? 'Night owl' : peak < 10 ? 'Early bird' : peak < 15 ? 'Lunch-break player' : peak < 18 ? 'Afternoon regular' : 'Evening regular';
+    const persona = rate >= 30 && made >= 65 ? ['The Captain', 'Calls often, and delivers.'] : rate >= 30 ? ['The Gambler', 'Never met a hand not worth a call.']
+      : r.called >= 5 && made >= 75 ? ['The Sniper', 'Calls rarely. Misses almost never.'] : rate < 12 && won >= 50 ? ['The Silent Partner', 'Says little, wins a lot.']
+        : won >= 55 ? ['The Closer', 'Somehow the chips end up on your side.'] : ['The Regular', 'Always at the table, come rain or shine.'];
+    const title = r.provisional ? ['Puthumukham', 'New face'] : TITLES.find((t) => r.rating >= t[0]).slice(1);
+    const red = r.suit === 'H' || r.suit === 'D', bigRed = r.big && (r.big.suit === 'H' || r.big.suit === 'D');
+    return [
+      { kicker: T('{0} recap', r.year), title: T('{0}, here is your year at the 56 table', esc(r.name)), lines: [T('It began with your first hand on {0}.', dayText(r.first))] },
+      { big: r.hands, label: T('hands played'), lines: [T('On {0} different days.', r.days), T('Your busiest day was {0}: {1} hands.', dayText(r.busiest.day), r.busiest.hands),
+        r.eight ? T('{0} at the 6-player table, {1} at the 8-player table.', r.six, r.eight) : ''] },
+      { big: `${won}%`, label: T('of your hands won'), lines: [T('Longest winning run: {0} hands in a row.', r.streak),
+        r.chips === 0 ? T('Chips won and lost: dead level.') : r.chips > 0 ? T('You came out {0} chips ahead.', r.chips) : T('You came out {0} chips behind. Next year.', -r.chips)] },
+      r.called ? { big: `<span class="${red ? 'red' : ''}">${SYM[r.suit] || ''}</span>`, label: T('Favourite trump: {0}', T(SUIT_NAME[r.suit] || r.suit)),
+        lines: [T('You called {0} contracts and made {1} ({2}%).', r.called, r.made, made),
+          r.big ? T('Your biggest: {0} made on {1}.', `<b class="${bigRed ? 'red' : ''}">${r.big.value} ${SYM[r.big.suit]}</b>`, dayText(r.big.at)) : '',
+          r.defended ? T('In defence you brought down {0} of {1} contracts.', r.beaten, r.defended) : ''] }
+        : { big: '🤫', label: T('Not one contract called'), lines: [T('You let the others do the calling this year.'), r.defended ? T('In defence you brought down {0} of {1} contracts.', r.beaten, r.defended) : ''] },
+      { kicker: T('Your people'), title: r.partner ? T('Most hands with {0}', who(r.partner)) : T('A year among the bots'), lines: [
+        r.partner ? T('{0} hands on the same side.', r.partner.hands) : '',
+        r.bestMate ? T('Luckiest partner: {0}. Together you won {1}%.', who(r.bestMate), pc(r.bestMate.won, r.bestMate.hands)) : '',
+        r.rival ? T('Toughest opponent: {0}, who beat you {1} times.', who(r.rival), r.rival.hands - r.rival.won) : '',
+        r.humans ? T('You shared a table with {0} players.', r.humans) : ''] },
+      { big: clock, label: T(owl), lines: [T('That is when you play the most.')] },
+      { kicker: `${T(persona[0])}`, big: `${r.rating}${r.provisional ? '?' : ''}`, label: T('Rating'), lines: [T(persona[1]),
+        r.rank ? T('Rank #{0} of {1}.', r.rank, r.ranked) : '', `${T(title[0])} · ${T(title[1])}`], last: true,
+        share: `56 · ${r.year}: ${r.hands} ${T('hands played')}, ${won}% ${T('of your hands won')}, ${T('Rating')} ${r.rating}. ${T(persona[0])}. play56.in` }
+    ];
+  }
+  function showRecap(i) {
+    const slides = recapSlides(recap), n = slides.length; recapAt = Math.max(0, Math.min(n - 1, i));
+    const sl = slides[recapAt];
+    $('recap').innerHTML = `<div class="rc-card">
+      <div class="rc-bars">${slides.map((_, j) => `<i class="${j <= recapAt ? 'on' : ''}"></i>`).join('')}</div>
+      <button type="button" class="rc-x" data-rc="close" aria-label="${T('Close')}">✕</button>
+      <div class="rc-body">${sl.kicker ? `<p class="rc-kicker">${sl.kicker}</p>` : ''}${sl.title ? `<h2>${sl.title}</h2>` : ''}
+        ${sl.big !== undefined ? `<div class="rc-big">${sl.big}</div>` : ''}${sl.label ? `<p class="rc-label">${sl.label}</p>` : ''}
+        ${sl.lines.filter(Boolean).map((l, j) => `<p class="rc-line" style="animation-delay:${.25 + j * .18}s">${l}</p>`).join('')}</div>
+      <div class="rc-foot">${recapAt ? `<button type="button" class="rc-btn ghost" data-rc="back">← ${T('Back')}</button>` : '<span></span>'}
+        ${sl.last || n === 1 ? `${sl.share ? `<button type="button" class="rc-btn ghost" data-rc="copy">${T('Copy my recap')}</button>` : ''}<button type="button" class="rc-btn" data-rc="close">${T('Done')}</button>`
+          : `<button type="button" class="rc-btn" data-rc="next">${T('Next')} →</button>`}</div>
+      <p class="rc-mark">play56.in · ${recap.year}</p></div>`;
+    $('recap').dataset.share = sl.share || '';
+  }
+  function closeRecap() { $('recap').classList.add('hidden'); $('recap').innerHTML = ''; }
+  function openRecap() {
+    store.set(recapSeenKey(), '1'); recapButton();
+    $('recap').classList.remove('hidden');
+    $('recap').innerHTML = `<div class="rc-card"><div class="rc-body"><p class="rc-label">${T('Loading…')}</p></div></div>`;
+    socket.emit('recap');
+  }
+  socket.on('recap', (r) => { if (!r || $('recap').classList.contains('hidden')) return; recap = r; showRecap(0); });
+  $('recapBtn').onclick = openRecap;
+  $('recap').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rc]');
+    if (!b) { if (e.target === $('recap')) closeRecap(); return; }
+    if (b.dataset.rc === 'close') closeRecap();
+    else if (b.dataset.rc === 'next') showRecap(recapAt + 1);
+    else if (b.dataset.rc === 'back') showRecap(recapAt - 1);
+    else if (b.dataset.rc === 'copy') {
+      const done = () => { b.textContent = T('Copied'); };
+      try { navigator.clipboard.writeText($('recap').dataset.share).then(done, () => toast($('recap').dataset.share, 6000)); } catch (err) { toast($('recap').dataset.share, 6000); }
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('recap').classList.contains('hidden') || !recap) return;
+    if (e.key === 'Escape') closeRecap(); else if (e.key === 'ArrowRight') showRecap(recapAt + 1); else if (e.key === 'ArrowLeft') showRecap(recapAt - 1);
+  });
+  socket.on('errorMsg', () => { if (!$('recap').classList.contains('hidden') && !recap) closeRecap(); });
+
   let profOpen = null;
   socket.on('profile', (p) => { if (!p) return; profOpen = p.id; openModal(profileHtml(p), true, 'profile'); });
   socket.on('followed', ({ id }) => { if (profOpen === id && $('modal').dataset.kind === 'profile' && !$('modal').classList.contains('hidden')) socket.emit('profile', { id }); });

@@ -67,6 +67,44 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 .lobby-card { width: min(460px, 100%); display: grid; gap: 18px; }
 .friends-page { display: grid; gap: 14px; align-content: start; }
 .friends-page .hint { margin: 0; } .friends-page #folSignIn { justify-self: start; }
+/* the year's recap: the lobby button, then a run of full-screen cards */
+.recap-btn { order: 3; all: unset; box-sizing: border-box; order: 3; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 14px 18px 12px; border-radius: 18px; position: relative; overflow: hidden;
+  color: var(--on-accent); background: linear-gradient(120deg, var(--kasavu), var(--accent-hi) 55%, var(--kasavu)); box-shadow: 0 10px 26px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .15s ease, box-shadow .15s ease; }
+.recap-btn.hidden { display: none; }
+.recap-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.35); } .recap-btn:active { transform: translateY(0); }
+.recap-btn:focus-visible { outline: 3px solid var(--ivory); outline-offset: 3px; }
+.recap-btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.45) 50%, transparent 65%); transform: translateX(-120%); animation: rb-sheen 3.6s ease-in-out infinite; }
+@keyframes rb-sheen { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+.rb-year { font-family: 'Baloo Chettan 2', 'Manjari', sans-serif; font-size: 2.3rem; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.rb-txt { flex: 1; display: grid; gap: 1px; } .rb-txt b { font-size: 1.12rem; } .rb-txt em { font-style: normal; font-size: .84rem; opacity: .85; }
+.rb-go { font-size: 1.5rem; font-weight: 700; transition: transform .15s ease; } .recap-btn:hover .rb-go { transform: translateX(4px); }
+.recap-btn.fresh .rb-go::after { content: ''; position: absolute; top: 10px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: #E0301E; box-shadow: 0 0 0 3px rgba(255,255,255,.7); }
+@media (min-width: 1180px) { .lobby-play > .recap-btn { grid-column: 1 / -1; } }
+.recap { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 14px; background: rgba(4,10,14,.86); backdrop-filter: blur(6px); }
+.recap.hidden { display: none; }
+.rc-card { position: relative; width: min(430px, 100%); height: min(720px, calc(100dvh - 28px)); border-radius: 26px; overflow: hidden; color: var(--ivory); display: grid; grid-template-rows: auto 1fr auto auto; padding: 18px 22px 16px;
+  /* one look for every card: the player's own theme (its background, its accent for the big figure and the buttons) */
+  background: var(--bg); border: 1px solid rgba(var(--mist-rgb),.28); box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 3px 0 var(--kasavu); animation: rc-in .35s cubic-bezier(.2,.8,.3,1); }
+@keyframes rc-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+.rc-bars { display: flex; gap: 5px; } .rc-bars i { flex: 1; height: 4px; border-radius: 999px; background: rgba(var(--mist-rgb),.25); } .rc-bars i.on { background: var(--kasavu); }
+.rc-x { all: unset; position: absolute; top: 30px; right: 18px; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.28); font-size: 1rem; }
+.rc-x { color: var(--ivory); } .rc-x:hover { background: rgba(0,0,0,.45); }
+.rc-body { display: grid; align-content: center; gap: 10px; padding: 26px 0 10px; text-align: left; }
+.rc-kicker { margin: 0; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: .82rem; color: var(--kasavu); }
+.rc-body h2 { margin: 0; font-size: clamp(1.7rem, 7vw, 2.3rem); line-height: 1.15; overflow-wrap: anywhere; }
+.rc-big { font-family: 'Baloo Chettan 2', 'Manjari', sans-serif; font-weight: 800; font-size: clamp(4.6rem, 24vw, 7.4rem); line-height: .95; letter-spacing: -.03em; color: var(--kasavu); text-shadow: 0 6px 24px rgba(0,0,0,.35); animation: rc-pop .5s cubic-bezier(.2,.9,.3,1.2); }
+.rc-big .red, .rc-line .red { color: #FF9AA5; }
+@keyframes rc-pop { from { opacity: 0; transform: scale(.7); } }
+.rc-label { margin: 0; font-size: 1.35rem; font-weight: 700; }
+.rc-line { margin: 0; font-size: 1.08rem; line-height: 1.45; color: var(--mist); opacity: 0; animation: rc-line .45s ease forwards; } .rc-line b { font-weight: 800; color: var(--ivory); }
+@keyframes rc-line { from { opacity: 0; transform: translateY(8px); } to { opacity: .95; transform: none; } }
+.rc-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rc-btn { all: unset; box-sizing: border-box; cursor: pointer; font-weight: 800; font-size: 1.05rem; padding: 14px 26px 12px; border-radius: 999px; background: var(--kasavu); color: var(--on-accent); box-shadow: 0 8px 20px rgba(0,0,0,.35); transition: transform .12s ease, box-shadow .12s ease; }
+.rc-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(0,0,0,.42); } .rc-btn:active { transform: scale(.97); }
+.rc-btn:focus-visible, .rc-x:focus-visible { outline: 3px solid var(--ivory); outline-offset: 3px; }
+.rc-btn.ghost { background: rgba(var(--panel-rgb),.6); color: var(--ivory); box-shadow: inset 0 0 0 1.5px rgba(var(--mist-rgb),.55); padding: 13px 20px 11px; font-size: .98rem; }
+.rc-mark { margin: 12px 0 0; text-align: center; font-size: .74rem; letter-spacing: .12em; opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .recap-btn::after, .rc-card, .rc-big { animation: none; } .rc-line { animation: none; opacity: .95; } }
 /* a player's name that opens their profile card */
 .namebtn { all: unset; cursor: pointer; color: inherit; font: inherit; overflow-wrap: anywhere; }
 .namebtn:hover, .namebtn:focus-visible { text-decoration: underline; text-underline-offset: 3px; }

@@ -9,6 +9,7 @@ const E = require('./engine');
 const Bot = require('./bot');
 const NetPlay = require('./netplay');
 const { makeFollows } = require('./follows');
+const { buildRecap } = require('./recap');
 const { makeAccounts } = require('./accounts');
 const { personal } = require('./review');
 const { checkReaction } = require('./react');
@@ -285,6 +286,31 @@ function reviewFor(room, seat) {
 
 // A registered player's last `n` logged hands, newest first, from the same store logHand writes to.
 // Only hands logged since accounts exist carry `pid` in their seats.
+// Every logged hand a player sat in during `year` (only the columns the recap needs), oldest first.
+// Supabase gives at most 1000 rows a request: read in pages, up to RECAP_MAX_ROWS.
+const RECAP_YEAR = 2026, RECAP_MAX_ROWS = 20000, RECAP_KEEP_MS = 10 * 60 * 1000;
+async function yearHands(pid, year) {
+  const from = `${year}-01-01`, to = `${year + 1}-01-01`;
+  if (SUPABASE_URL && SUPABASE_KEY) {
+    const rows = [];
+    for (let off = 0; off < RECAP_MAX_ROWS; off += 1000) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 8000);
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/hands?select=id,created_at,players,seats,contract,result&seats=cs.${encodeURIComponent(JSON.stringify([{ pid }]))}` +
+        `&created_at=gte.${from}&created_at=lt.${to}&order=id.asc&limit=1000&offset=${off}`,
+        { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }, signal: ctrl.signal }).finally(() => clearTimeout(t));
+      if (!r.ok) throw new Error(`hands ${r.status}`);
+      const page = await r.json();
+      rows.push(...page);
+      if (page.length < 1000) break;
+    }
+    return rows;
+  }
+  if (!LOCAL_HAND_LOG || !fs.existsSync(LOCAL_HAND_LOG)) return [];
+  return (await fs.promises.readFile(LOCAL_HAND_LOG, 'utf8')).split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l))
+    .filter((h) => h.seats && h.created_at >= from && h.created_at < to && h.seats.some((x) => x.pid === pid));
+}
+const recaps = new Map();   // pid -> { at, data }: a recap is kept a few minutes, the hands are not read again on every tap
 async function recentHands(pid, n = 5) {
   if (SUPABASE_URL && SUPABASE_KEY) {
     const cols = 'id,created_at,players,hand_no,dealer,seats,dealt,auction,contract,played,result,review';
@@ -547,6 +573,23 @@ io.on('connection', (socket) => {
   });
   // The signed-in player's coach note (written on the owner's laptop, test/coach_facts.js + coach_upload.js): one
   // row read from Supabase on request, nothing worked out here.
+  // The year's recap for the signed-in player (src/recap.js) with their current rating and rank.
+  socket.on('recap', async () => {
+    const pid = socket.data.pid;
+    if (!pid) return fail('Sign in first.');
+    if (throttle('recapAt', 2000)) return;
+    let hit = recaps.get(pid);
+    if (!hit || Date.now() - hit.at > RECAP_KEEP_MS) {
+      const rows = await yearHands(pid, RECAP_YEAR).catch((err) => { console.error('recap error', err.message); return null; });
+      if (!rows) return fail('The recap is not available right now.');
+      hit = { at: Date.now(), data: buildRecap(rows, pid) };
+      recaps.set(pid, hit);
+      if (recaps.size > 500) recaps.delete(recaps.keys().next().value);
+    }
+    const p = accounts.profile(pid) || {};
+    socket.emit('recap', { year: RECAP_YEAR, name: p.name, rating: p.rating, provisional: p.provisional, rank: p.rank, ranked: p.ranked, ...hit.data });
+  });
+
   socket.on('coachNote', async () => {
     const pid = socket.data.pid;
     if (!pid) return fail('Sign in first.');

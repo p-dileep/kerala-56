@@ -94,6 +94,12 @@ const DEFAULT_PARAMS = {
   // card in that suit). If the opponents lead first, every suit must be stopped (both top cards ours).
   // ntTricks40/48/56 sure tricks -> bid that level in NT. 0 = off.
   ntCount: 0, ntTricks40: 6, ntTricks48: 7, ntTricks56: 8,
+  // (user, 2026-12-18, hand #3133) ntSafeEntry: a team mate is reached only through a top card whose equal is also
+  // ours (a lone Jack loses to an opponent's equal Jack played earlier). ntReveal: before an NT call below 40,
+  // show any unshown Jack first (bid its suit at the minimum) so partners know the entries. 0 = old behaviour.
+  ntSafeEntry: 1, ntReveal: 1,
+  // (user) a Plus 1 after the team mates showed both Jacks (Plus 1 = the 9) promises plusNineLen cards in the suit
+  plusNineLen: 3,
   // level search (user, 2026-12-10): where the bot would pass (never in place of an informative call: more Jacks may
   // come in the next rounds), once a team mate has called, lay out NT and every suit and bid the highest level
   // (40/48/56) that holds up in the layouts, whatever suit the team called so far. Only when my team opened (user).
@@ -312,7 +318,7 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
   }
   // No-trump trick count (see ntCount)
   if (P.ntCount && legal.minBid && legal.suits.includes('NT') && (!b.high || b.high.value < 56)) {
-    const t = ntSureTricks(view);
+    const t = ntSureTricks(view, P);
     let L = t >= P.ntTricks56 ? 56 : t >= P.ntTricks48 ? 48 : t >= P.ntTricks40 ? 40 : 0;
     // the count finds the chance; layouts played out (points, not tricks) confirm the level (ntCount 2)
     if (L && P.ntCount > 1 && P.simDeals) {
@@ -320,8 +326,23 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
       const L2 = q === null ? 0 : simLevel(view, 'NT', P, b.high ? b.high.value : legal.minBid - 1, q) || 0;
       L = Math.min(L, L2);
     }
-    if (L && L >= legal.minBid && (!b.high || L > b.high.value)) return { type: 'bid', value: L, suit: 'NT' };
+    if (L && L >= legal.minBid && (!b.high || L > b.high.value)) {
+      if (P.ntReveal && legal.minBid < 40) {
+        const must = inferFacts(view).must;
+        const mateJ = (s) => must.some((m, i) => i !== seat && E.team(i) === E.team(seat) && m.includes('J' + s));
+        const hid = E.SUITS.filter((s) => legal.suits.includes(s) && hand.some((c) => c.suit === s && c.rank === 'J') && !must[seat].includes('J' + s))
+          .sort((x, y) => mateJ(y) - mateJ(x) || hand.filter((c) => c.suit === y).length - hand.filter((c) => c.suit === x).length);
+        if (hid.length) return { type: 'bid', value: legal.minBid, suit: hid[0] };
+      }
+      return { type: 'bid', value: L, suit: 'NT' };
+    }
   }
+  // plusNineLen: once both Jacks are shown a Plus 1 is the 9, and it promises plusNineLen cards (with fewer the 9 falls in round one)
+  const nineShort = () => {
+    if (!P.plusNineLen || !legal.plusSuit) return false;
+    const m = E.plusMeaning(b.actions, legal.plusSuit)[1] || [];
+    return m[0] === '9' && hand.filter((c) => c.suit === legal.plusSuit).length < P.plusNineLen;
+  };
   // a suit where I can show an unshown Jack (see showJacksMax)
   const showJack = () => {
     if (!P.showJacksMax || E.team(b.opener) !== E.team(seat) || !b.high || b.high.value >= P.showJacksMax || !legal.minBid) return null;
@@ -442,7 +463,7 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
       // Plus 1 raises the team's contract by one and makes us declarer if everyone passes:
       // say it only when the team, as the auction shows it, can still stand the higher value.
       const teamPlus = b.high.value + (support - P.estBase) - read(partnerSuit).opp;
-      if (legal.plus.includes(1) && teamPlus >= b.high.value + 1 - P.plusSlack) return { type: 'plus', n: 1 };
+      if (legal.plus.includes(1) && !nineShort() && teamPlus >= b.high.value + 1 - P.plusSlack) return { type: 'plus', n: 1 };
       // Plus 2 (two Jacks, or Jack+Nine after a Plus 1) / Plus 3 (Jack+Nine): say the lowest that applies
       const n = legal.plus.find((k) => k >= 2);
       if (n && support >= b.high.value + P.plus2Margin) return { type: 'plus', n };
@@ -492,7 +513,7 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
 
   // Opponents hold the bid but a partner named a suit: a cheap Plus 1 (top remaining card) keeps the
   // partnership informed; say it once per suit.
-  if (legal.plus.includes(1) && b.high && !partnerHolds && b.high.value < P.plusMaxValue &&
+  if (legal.plus.includes(1) && !nineShort() && b.high && !partnerHolds && b.high.value < P.plusMaxValue &&
       !b.actions.some((a) => a.type === 'plus' && a.seat === seat && a.suit === legal.plusSuit) &&
       teamAware(legal.plusSuit) >= b.high.value + 1 - P.plusSlack)
     return { type: 'plus', n: 1 };
@@ -570,19 +591,20 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
 }
 
 // Sure no-trump tricks for my team from public facts plus my hand (see ntCount). Equal cards: the first played wins.
-function ntSureTricks(view) {
+function ntSureTricks(view, P = DEFAULT_PARAMS) {
   const N = view.players || 6, me = view.mySeat, myTeam = E.team(me), ranks = E.ranksFor(N);
   const facts = inferFacts(view), at = {};
   const put = (rs, seat) => (at[rs] = at[rs] || []).push(seat);
   view.hand.forEach((c) => put(c.rank + c.suit, me));
   facts.must.forEach((m, i) => { if (i !== me && E.team(i) === myTeam) m.forEach((rs) => put(rs, i)); });
-  const win = {};   // suit -> seats holding each sure winner
+  const win = {}, safe = {};   // suit -> seats holding each sure winner; seats whose winner no equal card of an opponent can tie
   for (const su of E.SUITS) {
-    win[su] = [];
+    win[su] = []; safe[su] = new Set();
     for (const r of ranks) {
       const h = at[r + su] || [];
       win[su].push(...h.slice(0, 2));
       if (h.length < 2) break;
+      h.forEach((x) => safe[su].add(x));
     }
   }
   const weLead = E.team(view.bidding.opener) === myTeam;
@@ -595,7 +617,8 @@ function ntSureTricks(view) {
       if (!win[su].length) continue;
       // I know my low cards; a partner's low cards are unknown
       const canLead = win[su].some((x) => reach.has(x)) || (reach.has(me) && view.hand.some((c) => c.suit === su));
-      if (canLead) for (const x of win[su]) if (!reach.has(x)) { reach.add(x); grew = true; }
+      // ntSafeEntry: a lone top card (its equal unaccounted) is no way in: an opponent playing the equal card earlier wins
+      if (canLead) for (const x of win[su]) if (!reach.has(x) && (!P.ntSafeEntry || safe[su].has(x))) { reach.add(x); grew = true; }
     }
   }
   // teammates must follow suit, so winners held by different seats can fall on the same trick. Play the suit
@@ -736,6 +759,13 @@ function simRun(view, suit, P, rng = Math.random, declSeat = view.mySeat) {
   const N = view.players || 6, me = E.team(view.mySeat), hs = view.handSize || 8;
   const facts = inferFacts(view);
   if (P.plus2Len && E.team(view.bidding.opener) === E.team(view.mySeat)) facts.minLen = plus2Lengths(view);
+  // plusNineLen: a Plus 1 that showed the 9 (both Jacks already shown) promises that many cards
+  if (P.plusNineLen) view.bidding.actions.forEach((a, i) => {
+    if (a.type !== 'plus' || a.n !== 1 || !a.suit || a.seat === view.mySeat) return;
+    if ((E.plusMeaning(view.bidding.actions.slice(0, i), a.suit)[1] || [])[0] !== '9') return;
+    const m = (facts.minLen = facts.minLen || {})[a.seat] = (facts.minLen || {})[a.seat] || {};
+    m[a.suit] = Math.max(m[a.suit] || 0, P.plusNineLen);
+  });
   const results = [];
   const playP = { ...DEFAULT_PARAMS, useTracking: 0 };
   for (let d = 0; d < deals; d++) {

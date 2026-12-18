@@ -518,6 +518,14 @@ function startMatch(room) {
 // ---------------------------------------------------------------- sockets
 
 io.on('connection', (socket) => {
+  // A client can send anything: null where an object is expected, or a handler can throw.
+  // Neither may take the server down (one bad packet used to end the process and every table with it).
+  const listen = socket.on.bind(socket);
+  socket.on = (event, handler) => listen(event, (...args) => {
+    if (args[0] === null) args[0] = undefined;                       // lets the `= {}` defaults apply
+    try { Promise.resolve(handler(...args)).catch((e) => console.error(`socket ${event} error`, e)); }
+    catch (e) { console.error(`socket ${event} error`, e); }
+  });
   socket.data.token = null;
   socket.data.room = null;
 

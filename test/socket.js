@@ -227,6 +227,8 @@ server.listen(0, () => {
       if (g.handNo === 2 && !(g.result.conceded === 0 && concede.declined && concede.agreed)) { console.error('hand 2 should end by concede after a decline then an agree', g.result, concede); process.exit(1); }
       if (g.handNo > hands) { hands = g.handNo; if (!g.result.void) counted++; console.log(`hand ${g.handNo}:`, g.log.slice(-1)[0], 'tables', g.tables); }
       if (hands >= 3) {
+        if (concede.endChecked) return;   // later updates (e.g. after the null packets) must not run the end checks again
+        concede.endChecked = true;
         const m = accounts.get(mate.pid), ms = r.seats.find((x) => x.name === 'Mate');
         if (!ms || !ms.verified || m.hands !== counted) { console.error('Mate record wrong', m, counted, ms); process.exit(1); }
         console.log('records in play passed', m);
@@ -240,7 +242,13 @@ server.listen(0, () => {
             guest.once('errorMsg', (msg) => {
               if (msg !== 'Sign in first.') { console.error('guest coach note', msg); process.exit(1); }
               console.log('coach notes passed');
-              console.log('socket e2e passed'); process.exit(0);
+              // null payloads must not take the server down: it still answers afterwards
+              guest.emit('hello', null); guest.emit('login', null); guest.emit('chat', null);
+              setTimeout(() => guest.once('errorMsg', (m2) => {
+                if (m2 !== 'Sign in first.') { console.error('after null packets', m2); process.exit(1); }
+                console.log('null packets passed');
+                console.log('socket e2e passed'); process.exit(0);
+              }) && guest.emit('coachNote'), 300);
             });
             guest.emit('coachNote');
           });

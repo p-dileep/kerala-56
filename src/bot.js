@@ -168,7 +168,7 @@ const BOT_PERSONALITY = { Kuttan: 'aggressive', Ammini: 'defensive', Pappan: 'me
 // (data/hands.jsonl). Half of the named bots always carry these numbers (as shifts on top of their style),
 // the other half keep the self-play numbers, so live play keeps comparing the two. Retune as hands accumulate;
 // keep HUMAN_TUNED_BOTS fixed so the comparison stays clean. Tuned 2026-11-10 on 261 hands / 1294 decisions.
-const HUMAN_TUNED = { estBase: 25, estLenW: 2.25, estJackW: 2, plusMaxValue: 38, nsMargin: -2, bidContestMargin: 1,
+const HUMAN_TUNED = { estBase: 25, estLenW: 2.5, estJackW: 2, plusMaxValue: 38, nsMargin: -2, bidContestMargin: 1,
   readJackW: 2.5, readLenW: 1.5, simMinValue: 34 };
 const HUMAN_TUNED_BOTS = new Set(['Kuttan', 'Ammini', 'Unni', 'Buffett', 'Eisenhower']);
 // Self-play half (the named bots not in HUMAN_TUNED_BOTS): numbers found by duplicate self-play

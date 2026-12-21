@@ -11,7 +11,7 @@ const NetPlay = require('./netplay');
 const { makeFollows } = require('./follows');
 const { buildRecap } = require('./recap');
 const AVATARS = require('../public/avatars.js');
-const { makeAccounts } = require('./accounts');
+const { makeAccounts, NEW_HANDS } = require('./accounts');
 const { personal } = require('./review');
 const { checkReaction } = require('./react');
 const { makeReviewQueue, reviewEnabled } = require('./reviewWorker');
@@ -181,6 +181,8 @@ function publicSeats(room) {
     picked: s.kind === 'bot' && !!s.picked,
     verified: s.kind === 'human' && !!s.pid,     // a registered player (name held by the account)
     pid: s.kind === 'human' ? s.pid || null : null,   // their account id, for the profile card
+    rating: s.kind === 'human' && s.pid && accounts.get(s.pid) ? Math.round(accounts.get(s.pid).rating) : null,   // registered players only
+    provisional: !!(s.kind === 'human' && s.pid && accounts.get(s.pid) && accounts.get(s.pid).hands < NEW_HANDS),
     avatar: s.kind === 'human' ? (s.pid && (accounts.get(s.pid) || {}).avatar) || s.avatar || '' : '',   // their picture (public/avatars.js), '' = the default
     kunukku: !!room.kunukku[i]
   }));

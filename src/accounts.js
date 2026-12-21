@@ -8,14 +8,31 @@ const path = require('path');
 const crypto = require('crypto');
 
 const STATS = ['rating', 'hands', 'hands_won', 'bids', 'bids_made', 'matches', 'matches_won'];
-// Elo per hand (docs/claude-plans/2026-11-20_player-rating-redesign.md): everyone starts at 1000, bots and guests
-// count at 1000 and never move. The side that takes the chips wins. Step 24 for a player's first 30 rated hands,
-// then 12; weight 1 for a bid under 40, 2 from 40 up; doubles add nothing.
-const BASE = 1000, STEP_NEW = 24, STEP = 12, NEW_HANDS = 30, BIG_BID = 40;
-// rating change for one hand: hands = the player's rated hands before this one, own/opp = the two sides' averages
-function handDelta(hands, own, opp, won, value) {
-  const expect = 1 / (1 + 10 ** ((opp - own) / 400));
-  return (hands < NEW_HANDS ? STEP_NEW : STEP) * (value >= BIG_BID ? 2 : 1) * ((won ? 1 : 0) - expect);
+// Elo per hand (docs/claude-plans/2026-11-20_player-rating-redesign.md, changed by
+// 2026-12-21_rating-by-difficulty.md): everyone starts at 1000, bots and guests count at 1000 and never move.
+// The side that takes the chips wins. Step 24 for a player's first 30 rated hands, then 12; weight 1 for a bid
+// under 40, 1.5 from 40, 2 from 48, 3.5 for 56; a doubled hand counts 1.5 times, a redoubled one 4 times.
+// A contract is not a coin toss: between equal teams the bidding side is expected to make it MAKE_RATE of the
+// time, so making a bid earns a little less than defeating one. The rates follow the hand log (who holds the
+// bid, human or bot; whether the bidding team plays the first card) but at about a third of the logged gap from
+// 50%, so a failed bid costs at most about 1.4 times what a made one earns (1.25 times for a human bid with the
+// first card). The seat that holds the bid moves BIDDER times its team.
+const BASE = 1000, STEP_NEW = 24, STEP = 12, NEW_HANDS = 30, BIDDER = 1.25;
+const MAKE_RATE = { human: { opens: 0.555, not: 0.527, unknown: 0.541 }, bot: { opens: 0.58, not: 0.565, unknown: 0.575 } };
+const doubleOf = (mult) => (mult >= 4 ? 4 : mult >= 2 ? 1.5 : 1);
+const weightOf = (value) => (value >= 56 ? 3.5 : value >= 48 ? 2 : value >= 40 ? 1.5 : 1);
+// rating change for one hand: hands = the player's rated hands before this one, own/opp = the two sides' averages.
+// ctx (absent = a plain 50/50 hand): { side: 'bid' | 'def' (the player's side), human (a human holds the bid),
+// opens (the bidding team plays the first card; undefined = not known), bidder (this player holds the bid),
+// mult (the contract's 1 / 2 doubled / 4 redoubled) }
+function handDelta(hands, own, opp, won, value, ctx = null) {
+  let shift = 0;
+  if (ctx) {
+    const p = MAKE_RATE[ctx.human ? 'human' : 'bot'][ctx.opens === undefined ? 'unknown' : ctx.opens ? 'opens' : 'not'];
+    shift = 400 * Math.log10(p / (1 - p)) * (ctx.side === 'bid' ? 1 : -1);
+  }
+  const expect = 1 / (1 + 10 ** ((opp - own - shift) / 400));
+  return (hands < NEW_HANDS ? STEP_NEW : STEP) * weightOf(value) * doubleOf(ctx ? ctx.mult : 1) * (ctx && ctx.bidder ? BIDDER : 1) * ((won ? 1 : 0) - expect);
 }
 const LOCK_FAILS = 5, LOCK_MS = 15 * 60 * 1000;
 // Leaderboard: a rating is provisional (shown with a "?", not ranked) until NEW_HANDS rated hands;
@@ -190,20 +207,22 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
     else saveFile();
   }
 
-  // One finished hand. seats: [{ pid|null }] by seat index, team = seat % 2; result as in engine.settle.
-  // Returns the ids whose records changed.
-  function recordHand(seats, result, matchWinner = null) {
+  // One finished hand. seats: [{ pid|null, human }] by seat index (human: a person sits there, registered or
+  // guest), team = seat % 2; result as in engine.settle; opener = the seat that plays the first card of the
+  // hand (undefined = not known). Returns the ids whose records changed.
+  function recordHand(seats, result, matchWinner = null, opener = undefined) {
     if (!result || result.void || result.receiver == null) return [];
     const rating = (s) => (s.pid && byId.has(s.pid) ? byId.get(s.pid).rating : BASE);
     const teamAvg = (t) => { const xs = seats.filter((s, i) => i % 2 === t).map(rating); return xs.reduce((a, b) => a + b, 0) / xs.length; };
     const avg = [teamAvg(0), teamAvg(1)];
-    const value = result.contract && result.contract.value;
+    const c = result.contract, value = c && c.value;
+    const bid = c && Number.isInteger(c.seat) && seats[c.seat] ? { team: c.seat % 2, human: !!(seats[c.seat].pid || seats[c.seat].human), opens: Number.isInteger(opener) ? opener % 2 === c.seat % 2 : undefined } : null;
     const changed = [];
     seats.forEach((s, i) => {
       const rec = s.pid && byId.get(s.pid);
       if (!rec) return;
       const t = i % 2, won = result.receiver === t;
-      rec.rating += handDelta(rec.hands, avg[t], avg[1 - t], won, value);
+      rec.rating += handDelta(rec.hands, avg[t], avg[1 - t], won, value, bid && { side: t === bid.team ? 'bid' : 'def', human: bid.human, opens: bid.opens, bidder: c.seat === i, mult: c.mult });
       rec.hands++;
       if (won) rec.hands_won++;
       if (result.contract && result.contract.seat === i) { rec.bids++; if (result.made) rec.bids_made++; }

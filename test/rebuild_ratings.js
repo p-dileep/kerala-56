@@ -26,11 +26,13 @@ async function main() {
     if (!r || r.void || r.receiver == null || !h.seats.some((s) => rec.has(s.pid))) continue;
     const rating = (s) => (rec.has(s.pid) ? rec.get(s.pid).rating : BASE);
     const avg = [0, 1].map((t) => { const xs = h.seats.filter((s, i) => i % 2 === t).map(rating); return xs.reduce((a, b) => a + b, 0) / xs.length; });
-    const value = r.contract && r.contract.value;
+    const c = r.contract, value = c && c.value;
+    const opener = Array.isArray(h.played) && h.played[0] ? h.played[0].seat : undefined;   // who played the first card
+    const bid = c && h.seats[c.seat] ? { team: c.seat % 2, human: h.seats[c.seat].kind === 'human', opens: Number.isInteger(opener) ? opener % 2 === c.seat % 2 : undefined } : null;
     h.seats.forEach((s, i) => {
       const p = rec.get(s.pid);
       if (!p) return;
-      p.rating += handDelta(p.n, avg[i % 2], avg[1 - (i % 2)], r.receiver === i % 2, value);
+      p.rating += handDelta(p.n, avg[i % 2], avg[1 - (i % 2)], r.receiver === i % 2, value, bid && { side: i % 2 === bid.team ? 'bid' : 'def', human: bid.human, opens: bid.opens, bidder: c.seat === i, mult: c.mult });
       p.n++;
     });
   }

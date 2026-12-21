@@ -27,8 +27,26 @@ const { HUMAN_TUNED_BOTS } = require('../src/bot');
   const assert = require('assert');
   const { handDelta } = require('../src/accounts');
   assert.equal(handDelta(0, 1000, 1000, true, 28), 12);
-  assert.equal(handDelta(0, 1000, 1000, true, 40), 24);
-  assert.equal(handDelta(29, 1000, 1000, false, 40), -24);
+  assert.equal(handDelta(0, 1000, 1000, true, 40), 18);                 // weights: 1.5 from 40, 2 from 48, 3.5 for 56
+  assert.equal(handDelta(29, 1000, 1000, false, 40), -18);
+  assert.equal(handDelta(30, 1000, 1000, true, 48), 12);
+  assert.equal(handDelta(30, 1000, 1000, true, 56), 21);
+  { // difficulty: equal teams expect the bid to be made 55.5% (human bid, bidding team plays the first card) or 52.7% (not)
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+    const ctx = (side, opens, bidder = false, human = true) => ({ side, human, opens, bidder });
+    near(handDelta(30, 1000, 1000, true, 30, ctx('bid', true)), 12 * 0.445);
+    near(handDelta(30, 1000, 1000, false, 30, ctx('bid', true)), -12 * 0.555);
+    near(handDelta(30, 1000, 1000, true, 30, ctx('def', true)), 12 * 0.555);       // defeating a bid pays more than making one
+    near(handDelta(30, 1000, 1000, false, 30, ctx('def', true)), -12 * 0.445);
+    near(handDelta(30, 1000, 1000, false, 30, ctx('bid', false)), -12 * 0.527);    // failing without the first card costs less
+    near(handDelta(30, 1000, 1000, true, 30, ctx('bid', true, true)), 12 * 1.25 * 0.445);   // the bidder moves 1.25x
+    near(handDelta(30, 1000, 1000, false, 30, ctx('bid', true, true)), -12 * 1.25 * 0.555);
+    near(handDelta(30, 1000, 1000, true, 30, ctx('def', true, false, false)), 12 * 0.58);  // a bot's bid is made more often
+    near(handDelta(30, 1000, 1000, true, 30, ctx('bid', undefined)), 12 * 0.459);
+    near(handDelta(30, 1000, 1000, true, 30, { ...ctx('def', true), mult: 2 }), 12 * 1.5 * 0.555);          // doubled: 1.5 times
+    near(handDelta(30, 1000, 1000, true, 30, { ...ctx('def', true), mult: 4 }), 12 * 4 * 0.555);            // redoubled: 4 times           // first card not known
+    assert.ok(handDelta(30, 900, 1100, true, 30, ctx('bid', true)) > 12 * 0.445);           // the rating gap still counts on top
+  }
   assert.equal(handDelta(30, 1000, 1000, true, 28), 6);
   assert.equal(handDelta(30, 1000, 1000, true, undefined), 6);
   assert.ok(handDelta(0, 900, 1100, true, 28) > 12 && handDelta(0, 1100, 900, true, 28) < 12);
@@ -47,24 +65,29 @@ const { HUMAN_TUNED_BOTS } = require('../src/bot');
     assert.equal(acc.get(id).rating, 1000);
     acc.recordHand(seats, { receiver: 0, made: true, contract: { seat: 0, value: 28 } }, 0);
     let a = acc.get(id);
-    assert.deepEqual([a.rating, a.hands, a.hands_won, a.bids, a.bids_made, a.matches, a.matches_won], [1012, 1, 1, 1, 1, 1, 1]);
+    assert.deepEqual([a.rating, a.hands, a.hands_won, a.bids, a.bids_made, a.matches, a.matches_won], [1014, 1, 1, 1, 1, 1, 1]);   // own bid made: 24 x 1.25 x (1 - 0.541)
     acc.recordHand(seats, { receiver: 1, made: false, contract: { seat: 2, value: 30 } });
     a = acc.get(id);
     assert.deepEqual([a.hands, a.hands_won, a.bids], [2, 1, 1]);
-    assert.ok(a.rating < 1012 && a.rating > 990);
-    { // the stake weight comes from the bid value; a redouble moves the rating no more than the plain bid
+    assert.ok(a.rating < 1014 && a.rating > 990);
+    { // the weight comes from the bid value; a redouble counts 4 times the plain bid
       const { id: w } = await acc.register('Rec Stake', '1234');
       const { id: v } = await acc.register('Rec Plain', '1234');
       acc.recordHand([{}, { pid: w }, {}, {}, {}, {}], { receiver: 1, made: true, amount: 8, contract: { seat: 1, value: 28, mult: 4 } });
       acc.recordHand([{}, { pid: v }, {}, {}, {}, {}], { receiver: 1, made: true, amount: 2, contract: { seat: 1, value: 28, mult: 1 } });
-      assert.equal(acc.get(w).rating, 1012);
-      assert.equal(acc.get(v).rating, 1012);
+      assert.equal(acc.get(v).rating, 1014);
+      assert.equal(acc.get(w).rating, 1055);                           // 24 x 4 x 1.25 x 0.459
       const { id: x } = await acc.register('Rec Forty', '1234');
       acc.recordHand([{ pid: x }, {}, {}, {}, {}, {}], { receiver: 1, made: false, amount: 3, contract: { seat: 0, value: 40 } });
-      assert.equal(acc.get(x).rating, 976);                            // 40 down: weight 2
+      assert.equal(acc.get(x).rating, 976);   // own 40 down: 24 x 1.5 x 1.25 x 0.541
+      const { id: o } = await acc.register('Rec Opens', '1234');
+      const { id: d } = await acc.register('Rec Defends', '1234');
+      acc.recordHand([{ pid: o }, { pid: d }, { human: true }, {}, {}, {}], { receiver: 1, made: false, amount: 2, contract: { seat: 2, value: 30 } }, null, 0);
+      assert.equal(acc.get(o).rating, 987);  // a guest partner's bid fails with the first card: 24 x 0.555
+      assert.equal(acc.get(d).rating, 1013); // the defender who beat it gains the same
       const { id: c } = await acc.register('Rec Concede', '1234');
       acc.recordHand([{}, { pid: c }, {}, {}, {}, {}], { receiver: 0, made: false, conceded: 1, amount: 2, contract: { seat: 1, value: 32 } });
-      assert.equal(acc.get(c).rating, 988);                            // conceding side loses at the bid's weight
+      assert.equal(acc.get(c).rating, 984);   // conceding bidder loses like a failed bid: 24 x 1.25 x 0.541
     }
     const s1 = (await acc.login('REC ONE', '1234')).session;
     assert.equal(acc.resume(s1), id);
@@ -90,7 +113,7 @@ const { HUMAN_TUNED_BOTS } = require('../src/bot');
     assert.deepEqual(b.ranked.map((r) => r.name), ['Board A', 'Board B']);
     assert.deepEqual(b.fresh.map((r) => r.name), ['Board C']);
     assert.ok(b.ranked[0].rating > b.ranked[1].rating && b.ranked[0].active && b.minHands === NEW_HANDS);
-    assert.deepEqual(Object.keys(b.ranked[0]).sort(), ['active', 'hands', 'hands_won', 'id', 'name', 'rating']);   // no PIN hash, no dates
+    assert.deepEqual(Object.keys(b.ranked[0]).sort(), ['active', 'avatar', 'hands', 'hands_won', 'id', 'name', 'rating']);   // no PIN hash, no dates
     const old = await acc.board(Date.now() + 31 * 24 * 3600 * 1000);
     assert.equal(old.ranked[0].active, false);
   }).catch((e) => { console.error('leaderboard test failed:', e); process.exit(1); });

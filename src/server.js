@@ -370,7 +370,8 @@ function broadcast(room) {
     updateKunukku(room);
     queueReview(room, logHand(room));
     // records of the registered players at the table; their lobby card updates at once
-    const ids = accounts.recordHand(room.seats.map((s) => ({ pid: s.kind === 'human' ? s.pid || null : null })), g.result, g.phase === 'matchover' ? g.winner : null);
+    const ids = accounts.recordHand(room.seats.map((s) => ({ pid: s.kind === 'human' ? s.pid || null : null, human: s.kind === 'human' })), g.result, g.phase === 'matchover' ? g.winner : null,
+      g.played && g.played.length ? g.played[0].seat : E.nextSeat(g.dealer, room.seats.length));   // who plays the first card
     for (const sid of io.sockets.adapter.rooms.get(room.code) || []) {
       const sock = io.sockets.sockets.get(sid);
       if (sock && ids.includes(sock.data.pid)) sock.emit('account', accounts.get(sock.data.pid), true);

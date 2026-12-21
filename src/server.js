@@ -10,6 +10,7 @@ const Bot = require('./bot');
 const NetPlay = require('./netplay');
 const { makeFollows } = require('./follows');
 const { buildRecap } = require('./recap');
+const AVATARS = require('../public/avatars.js');
 const { makeAccounts } = require('./accounts');
 const { personal } = require('./review');
 const { checkReaction } = require('./react');
@@ -114,7 +115,7 @@ function presenceOf(pid, viewer) {
 function followList(pid) {
   const list = follows.following(pid).map((id) => {
     const a = accounts.get(id);
-    return a && { id, name: a.name, rating: a.rating, provisional: a.provisional, friend: follows.isFollowing(id, pid), ...presenceOf(id, pid) };
+    return a && { id, name: a.name, avatar: a.avatar, rating: a.rating, provisional: a.provisional, friend: follows.isFollowing(id, pid), ...presenceOf(id, pid) };
   }).filter(Boolean);
   list.sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
   return { list, followers: follows.followers(pid).length };
@@ -180,6 +181,7 @@ function publicSeats(room) {
     picked: s.kind === 'bot' && !!s.picked,
     verified: s.kind === 'human' && !!s.pid,     // a registered player (name held by the account)
     pid: s.kind === 'human' ? s.pid || null : null,   // their account id, for the profile card
+    avatar: s.kind === 'human' ? (s.pid && (accounts.get(s.pid) || {}).avatar) || s.avatar || '' : '',   // their picture (public/avatars.js), '' = the default
     kunukku: !!room.kunukku[i]
   }));
 }
@@ -538,9 +540,15 @@ io.on('connection', (socket) => {
     return n && accounts.isHeld(n) ? { err: 'That name belongs to a registered player. Sign in, or pick another name.' } : { name: n };
   };
   // Signed in: the seat, host role and reconnects follow the account ('p:<id>') on any device.
-  const signIn = (id) => { socket.data.pid = id; socket.data.token = 'p:' + id; socket.data.name = accounts.get(id).name; };
+  // a signed-in player's picture is the account's; an account without one takes the picture this browser has
+  const signIn = (id) => {
+    socket.data.pid = id; socket.data.token = 'p:' + id; socket.data.name = accounts.get(id).name;
+    const kept = accounts.get(id).avatar;
+    if (kept) socket.data.avatar = kept; else if (socket.data.avatar) accounts.setAvatar(id, socket.data.avatar);
+  };
 
-  socket.on('hello', ({ token, login } = {}) => {
+  socket.on('hello', ({ token, login, avatar } = {}) => {
+    socket.data.avatar = AVATARS.valid(avatar);
     socket.data.guest = typeof token === 'string' && token.length >= 16 && !token.startsWith('p:') ? token.slice(0, 64) : crypto.randomUUID();
     socket.data.token = socket.data.guest;
     const pid = accounts.resume(login);
@@ -639,6 +647,17 @@ io.on('connection', (socket) => {
   });
   // A player's profile card (anyone may look: it is the leaderboard's record with a few more counts).
   // To a signed-in viewer it also says whether each follows the other, and, if the viewer follows them, where they are.
+  // Choose a picture (an id from public/avatars.js, '' = the default): guests keep it in their browser and it
+  // rides on their seat; for a signed-in player it goes on the account.
+  socket.on('avatar', ({ id } = {}) => {
+    if (throttle('avAt', 400)) return;
+    const av = AVATARS.valid(id);
+    socket.data.avatar = av;
+    if (socket.data.pid) socket.emit('account', accounts.setAvatar(socket.data.pid, av), true);
+    socket.emit('avatar', av);
+    const room = getRoom(), seat = room ? seatOfToken(room, socket.data.token) : -1;
+    if (seat >= 0) { room.seats[seat].avatar = av; broadcast(room); }
+  });
   socket.on('profile', ({ id } = {}) => {
     if (throttle('profAt', 250)) return;
     const p = accounts.profile(Number(id)), me = socket.data.pid;
@@ -673,7 +692,7 @@ io.on('connection', (socket) => {
     const room = createRoom(socket.data.token, Number(players) === 8 ? 8 : 6);
     socket.data.name = nm.name;
     const hostSeat = Number(team) === 1 ? 1 : 0;       // seat parity is the team (even = A, odd = B)
-    room.seats[hostSeat] = { kind: 'human', name: nm.name, pid: socket.data.pid || null, token: socket.data.token, socketId: socket.id, connected: true };
+    room.seats[hostSeat] = { kind: 'human', name: nm.name, pid: socket.data.pid || null, avatar: socket.data.avatar || '', token: socket.data.token, socketId: socket.id, connected: true };
     socket.join(room.code);
     socket.data.room = room.code;
     sysChat(room, `${room.seats[hostSeat].name} created the table.`);
@@ -704,7 +723,7 @@ io.on('connection', (socket) => {
       if (seat < 0) seat = room.seats.findIndex((s) => s.kind === 'empty');
       if (want !== null && seat >= 0 && E.team(seat) !== want) fail(`${room.teamNames[want]} is full, so you are on ${room.teamNames[1 - want]}.`);
       if (seat >= 0) {
-        room.seats[seat] = { kind: 'human', name: nm.name || `Player ${seat + 1}`, pid: socket.data.pid || null, token: socket.data.token, socketId: socket.id, connected: true };
+        room.seats[seat] = { kind: 'human', name: nm.name || `Player ${seat + 1}`, pid: socket.data.pid || null, avatar: socket.data.avatar || '', token: socket.data.token, socketId: socket.id, connected: true };
         sysChat(room, `${room.seats[seat].name} joined.`);
       }
     }
@@ -731,7 +750,7 @@ io.on('connection', (socket) => {
       myName = myName || room.seats[cur].name;
       room.seats[cur] = emptySeat();
     }
-    room.seats[seat] = { kind: 'human', name: myName || `Player ${seat + 1}`, pid: socket.data.pid || null, token: socket.data.token, socketId: socket.id, connected: true };
+    room.seats[seat] = { kind: 'human', name: myName || `Player ${seat + 1}`, pid: socket.data.pid || null, avatar: socket.data.avatar || '', token: socket.data.token, socketId: socket.id, connected: true };
     if (cur >= 0 && room.game) {
       room.seats[cur] = { ...emptySeat(), kind: 'bot', name: botName(room, cur) };
       sysChat(room, `${room.seats[cur].name} took over ${myName}'s old seat.`);

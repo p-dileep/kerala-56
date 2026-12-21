@@ -67,7 +67,7 @@ const { makeFollows, MAX_FOLLOWS } = require('../src/follows');
       a.emit('findPlayers', { q: 'fol' });
       let found = await once(a, 'players');
       assert.deepEqual(found.list.map((p) => p.name).sort(), ['Fol Biju', 'Fol Chinna']);
-      assert.deepEqual(Object.keys(found.list[0]).sort(), ['following', 'followsMe', 'id', 'name', 'provisional', 'rating']);
+      assert.deepEqual(Object.keys(found.list[0]).sort(), ['avatar', 'following', 'followsMe', 'id', 'name', 'provisional', 'rating']);
       guest.emit('findPlayers', { q: 'fol' }); assert.equal(await within(guest, 'players'), 'none');
       await new Promise((r) => setTimeout(r, 300));
       a.emit('findPlayers', { q: 'f' }); assert.deepEqual((await once(a, 'players')).list, []);
@@ -126,6 +126,24 @@ const { makeFollows, MAX_FOLLOWS } = require('../src/follows');
       assert.deepEqual([pf.canFollow, pf.following, pf.followsMe, pf.presence], [false, false, false, null]);
       await new Promise((r) => setTimeout(r, 300));
       guest.emit('profile', { id: 99999 }); assert.equal(await once(guest, 'errorMsg'), 'No such player.');
+
+      // pictures: an id from public/avatars.js or nothing; on the account for a player, on the seat for a guest
+      await new Promise((r) => setTimeout(r, 450));
+      a.emit('avatar', { id: 'tiger' });
+      assert.equal((await once(a, 'account')).avatar, 'tiger');
+      await new Promise((r) => setTimeout(r, 450));
+      c.emit('profile', { id: a.me.id }); assert.equal((await once(c, 'profile')).avatar, 'tiger');
+      a.emit('avatar', { id: '<img src=x>' });
+      assert.equal((await once(a, 'account')).avatar, '');
+      guest.emit('avatar', { id: 'owl' }); assert.equal(await once(guest, 'avatar'), 'owl');
+      const sat = once(guest, 'room');
+      guest.emit('joinRoom', { code: 'TABLE8', name: 'Gus', team: 0 });
+      const gr = await sat, mine = gr.seats[gr.mySeat];
+      assert.deepEqual([mine.name, mine.pid, mine.avatar], ['Gus', null, 'owl']);
+      await new Promise((r) => setTimeout(r, 450));
+      const again = once(guest, 'room');
+      guest.emit('avatar', { id: 'lamp' });
+      assert.equal((await again).seats[gr.mySeat].avatar, 'lamp');
 
       // unfollow
       await new Promise((r) => setTimeout(r, 350));

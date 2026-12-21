@@ -105,7 +105,7 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
   const loaded = load();
 
   const sign = (rec) => `${rec.id}.${crypto.createHmac('sha256', hmacKey).update(`${rec.id}.${rec.pin_hash}`).digest('base64url').slice(0, 32)}`;
-  const publicView = (rec) => ({ id: rec.id, name: rec.name, ...Object.fromEntries(STATS.map((s) => [s, s === 'rating' ? Math.round(rec[s]) : rec[s]])), provisional: rec.hands < NEW_HANDS });
+  const publicView = (rec) => ({ id: rec.id, name: rec.name, avatar: rec.avatar || '', ...Object.fromEntries(STATS.map((s) => [s, s === 'rating' ? Math.round(rec[s]) : rec[s]])), provisional: rec.hands < NEW_HANDS });
 
   function checkName(name) {
     const n = String(name || '').replace(/[<>]/g, '').trim().replace(/\s+/g, ' ');
@@ -169,6 +169,21 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
   // Resolves to the public view, or null when there is no store or nothing could be read.
   const refresh = (id) => fetchOne('id', id).then((rec) => (rec ? publicView(rec) : null));
 
+  // A player's picture (an id from public/avatars.js, checked by the caller). Kept on the record; with the
+  // shared store it is written to the players.avatar column. Until that column exists the write fails: the
+  // picture then lives in this server's memory and the player's browser sends it again at each sign-in.
+  // After a failed write the store is left alone for ten minutes.
+  let avatarOffUntil = 0;
+  function setAvatar(id, avatar) {
+    const rec = byId.get(id);
+    if (!rec) return null;
+    if ((rec.avatar || '') === avatar) return publicView(rec);
+    rec.avatar = avatar;
+    if (!remote) saveFile();
+    else if (Date.now() > avatarOffUntil) remote.patch(id, { avatar }).catch(() => { avatarOffUntil = Date.now() + 10 * 60 * 1000; });
+    return publicView(rec);
+  }
+
   function save(rec) {
     rec.last_seen = new Date().toISOString();
     if (remote) remote.patch(rec.id, Object.fromEntries([...STATS, 'last_seen'].map((s) => [s, rec[s]]))).catch((err) => console.error(err.message));
@@ -208,7 +223,7 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
       boardReadAt = now;
       await remote.all().then((rows) => rows.forEach(keep)).catch(() => {});
     }
-    const row = (rec) => ({ id: rec.id, name: rec.name, rating: Math.round(rec.rating), hands: rec.hands, hands_won: rec.hands_won,
+    const row = (rec) => ({ id: rec.id, name: rec.name, avatar: rec.avatar || '', rating: Math.round(rec.rating), hands: rec.hands, hands_won: rec.hands_won,
       active: !!rec.last_seen && now - Date.parse(rec.last_seen) < ACTIVE_DAYS * 24 * 3600 * 1000 });
     const played = [...byId.values()].filter((rec) => rec.hands > 0).sort((a, b) => b.rating - a.rating || b.hands - a.hands || a.id - b.id);
     return {
@@ -225,7 +240,7 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
     if (k.length < 2) return [];
     const hit = [...byId.values()].filter((rec) => rec.name_key.includes(k));
     hit.sort((a, b) => (b.name_key.startsWith(k) - a.name_key.startsWith(k)) || a.name_key.localeCompare(b.name_key));
-    return hit.slice(0, limit).map((rec) => ({ id: rec.id, name: rec.name, rating: Math.round(rec.rating), provisional: rec.hands < NEW_HANDS }));
+    return hit.slice(0, limit).map((rec) => ({ id: rec.id, name: rec.name, avatar: rec.avatar || '', rating: Math.round(rec.rating), provisional: rec.hands < NEW_HANDS }));
   }
 
   // A player's public card: the record, when they registered, and their place among the ranked players
@@ -239,7 +254,7 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
   }
 
   return {
-    loaded, register, login, resume, refresh, recordHand, checkName, board, search, profile,
+    loaded, register, login, resume, refresh, recordHand, checkName, board, search, profile, setAvatar,
     ready: () => ready,
     isHeld: (name) => byKey.has(nameKey(name)) || heldKeys.has(nameKey(name)),
     get: (id) => (byId.has(id) ? publicView(byId.get(id)) : null)

@@ -105,6 +105,22 @@ select option { background: var(--kayal-deep, #0b2f35); color: var(--ivory); }
 .rc-btn.ghost { background: rgba(var(--panel-rgb),.6); color: var(--ivory); box-shadow: inset 0 0 0 1.5px rgba(var(--mist-rgb),.55); padding: 13px 20px 11px; font-size: .98rem; }
 .rc-mark { margin: 12px 0 0; text-align: center; font-size: .74rem; letter-spacing: .12em; opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .recap-btn::after, .rc-card, .rc-big { animation: none; } .rc-line { animation: none; opacity: .95; } }
+/* pictures: a round sign; sizes for the seat (default), lists, the lobby button, the picker and the card */
+.av { display: inline-grid; place-items: center; flex: none; width: 1.55em; height: 1.55em; border-radius: 50%; color: #fff; font-weight: 700; font-size: .9em; line-height: 1; vertical-align: -.32em; margin-right: .4em;
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); font-family: 'Manjari', system-ui, sans-serif; }
+.av.pic { font-size: 1.02em; width: 1.4em; height: 1.4em; }
+.av.mid { width: 38px; height: 38px; font-size: 1.15rem; margin: 0; } .av.mid.pic { font-size: 1.35rem; }
+.av.big { width: 52px; height: 52px; font-size: 1.5rem; margin: 0; vertical-align: middle; } .av.big.pic { font-size: 1.8rem; }
+.av.huge { width: 76px; height: 76px; font-size: 2.2rem; margin: 0; } .av.huge.pic { font-size: 2.7rem; }
+.avwrap { all: unset; cursor: pointer; border-radius: 50%; display: inline-block; } .avwrap:focus-visible { outline: 2px solid var(--kasavu); outline-offset: 2px; }
+.acct-title .avwrap { margin-right: 10px; vertical-align: middle; } .acct-links { margin: -6px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.name-row { display: flex; gap: 10px; align-items: center; } .name-row input { flex: 1; min-width: 0; }
+.av-btn { all: unset; cursor: pointer; flex: none; border-radius: 50%; position: relative; }
+.av-btn::after { content: '✎'; position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: .68rem; background: var(--ivory); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.av-btn:focus-visible { outline: 2px solid var(--kasavu); outline-offset: 3px; }
+.av-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; margin: 12px 0; max-height: min(52vh, 420px); overflow: auto; padding: 4px; }
+.av-opt { all: unset; cursor: pointer; display: grid; justify-items: center; gap: 3px; padding: 6px 2px 4px; border-radius: 12px; border: 2px solid transparent; font-size: .7rem; }
+.av-opt:hover { border-color: #CDBF9F; } .av-opt.on { border-color: var(--pai-dark); } .av-opt:focus-visible { outline: 2px solid var(--pai-dark); }
 /* a player's name that opens their profile card */
 .namebtn { all: unset; cursor: pointer; color: inherit; font: inherit; overflow-wrap: anywhere; }
 .namebtn:hover, .namebtn:focus-visible { text-decoration: underline; text-underline-offset: 3px; }

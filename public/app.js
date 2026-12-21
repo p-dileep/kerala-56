@@ -82,7 +82,7 @@
   const socket = io({ transports: ['websocket', 'polling'] });
 
   // ------------------------------------------------------------ connection
-  socket.on('connect', () => socket.emit('hello', { token: store.get('g56token', ''), login: store.get('g56login', '') }));
+  socket.on('connect', () => socket.emit('hello', { token: store.get('g56token', ''), login: store.get('g56login', ''), avatar: store.get('g56avatar', '') }));
   socket.on('token', (t) => {
     store.set('g56token', t);
     const code = new URLSearchParams(location.search).get('room');
@@ -123,6 +123,7 @@
     renderBoardSide();
     askFollowing();
     recapButton();
+    avatarButton();
   }
   // the account page's "How the rating works" (src/accounts.js handDelta: BASE 1000, step 24 then 12, weight 2 from 40)
   const RATING_HOW = [
@@ -152,7 +153,8 @@
     } else {
       const a = account, tile = (n, label, sub = '') => `<div class="acct-tile"><b>${n}</b><span>${label}</span>${sub ? `<em>${sub}</em>` : ''}</div>`;
       $('accountPage').innerHTML = `${back}
-        <h2 class="acct-title">✓ ${esc(a.name)}</h2>
+        <h2 class="acct-title"><button type="button" class="avwrap" data-av="pick" title="${T('Change picture')}">${avHtml(a, 'big')}</button> ✓ ${esc(a.name)}</h2>
+        <p class="acct-links"><button type="button" class="btn small" data-av="pick">${T('Change picture')}</button> <button type="button" class="btn small" data-prof="${a.id}">${T('My profile')}</button></p>
         <div class="acct-stats">${tile(ratingText(a), T('Rating'))}${tile(a.hands, T('Hands'), T('won {0}', a.hands_won))}${tile(a.bids, T('Bids'), T('made {0}', a.bids_made))}${tile(a.matches, T('Matches'), T('won {0}', a.matches_won))}</div>
         <details class="rules"><summary>${T('How the rating works')}</summary><ul>${RATING_HOW.map((x) => `<li>${T(x)}</li>`).join('')}</ul></details>
         <div class="acct-actions"><button type="button" class="btn primary" id="replayBtn">${T('Replay my last 5 hands')}</button><button type="button" class="btn" id="coachBtn">${T('What went wrong')}</button><button type="button" class="btn ghost" id="signOutBtn">${T('Sign out')}</button></div>`;
@@ -184,7 +186,7 @@
     if (!board) { $('accountPage').innerHTML = `${head}<p class="hint">${T('Loading…')}</p>`; $('acctBack').onclick = leaveAccount; return; }
     const keep = (r) => !boardActive || r.active || (account && r.id === account.id);
     const pct = (r) => (r.hands ? Math.round(100 * r.hands_won / r.hands) : 0);
-    const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${esc(r.name)}</button></td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td>${folCell(r.id)}</tr>`).join('');
+    const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${avHtml(r)}${esc(r.name)}</button></td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td>${folCell(r.id)}</tr>`).join('');
     const table = (list, prov) => `<table class="board"><thead><tr><th class="rk">${prov ? '' : '#'}</th><th class="nm">${T('Player')}</th><th class="rt">${T('Rating')}</th><th>${T('Hands')}</th><th>${T('Won')}</th>${followsOn && account ? '<th></th>' : ''}</tr></thead><tbody>${rows(list, prov)}</tbody></table>`;
     const ranked = board.ranked.filter(keep), fresh = board.fresh.filter(keep);
     const mine = account ? ranked.findIndex((r) => r.id === account.id) : -1;
@@ -212,7 +214,7 @@
     if (!board) { el.innerHTML = ''; return; }
     const ranked = board.ranked.filter((r) => r.active || (account && r.id === account.id)), top = ranked.slice(0, 10);
     const mine = account ? ranked.findIndex((r) => r.id === account.id) : -1;
-    const row = (r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${esc(r.name)}</button></td><td class="rt">${r.rating}</td></tr>`;
+    const row = (r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${avHtml(r)}${esc(r.name)}</button></td><td class="rt">${r.rating}</td></tr>`;
     const myLine = !account ? T('Sign in to get a rating and a place here.') : mine >= 0 ? T('You are #{0} of {1}.', mine + 1, ranked.length)
       : account.hands < board.minHands ? T('You have played {0} of the {1} hands needed for a rank.', account.hands, board.minHands) : '';
     const fresh = board.fresh.filter((r) => r.active).length;
@@ -241,7 +243,7 @@
   const folCell = (id) => (!followsOn || !account ? '' : `<td class="fc">${id === account.id ? '' : folBtn(id, iFollow(id))}</td>`);
   const goBtns = (p) => (!p.online || !p.code ? '' : `${p.free && p.seated ? `<button type="button" class="btn small primary" data-fol="join" data-code="${esc(p.code)}">${T('Join')}</button>` : ''}<button type="button" class="btn small" data-fol="watch" data-code="${esc(p.code)}">${T('Watch')}</button>`);
   const folRow = (p, full) => `<div class="fol-row${p.online ? ' on' : ''}"><span class="dot" aria-hidden="true"></span>
-      <span class="who"><b><button type="button" class="namebtn" data-prof="${p.id}">${esc(p.name)}</button></b>${p.friend ? ` <em>${T('Friend')}</em>` : ''}${full ? ` <i>${p.rating}${p.provisional ? '?' : ''}</i>` : ''}<small>${whereText(p)}</small></span>
+      <span class="who"><b><button type="button" class="namebtn" data-prof="${p.id}">${avHtml(p)}${esc(p.name)}</button></b>${p.friend ? ` <em>${T('Friend')}</em>` : ''}${full ? ` <i>${p.rating}${p.provisional ? '?' : ''}</i>` : ''}<small>${whereText(p)}</small></span>
       <span class="acts">${goBtns(p)}${full ? folBtn(p.id, true) : ''}</span></div>`;
   function sideFriends() {
     if (!followsOn || !account || !follow) return '';
@@ -254,7 +256,7 @@
     const el = $('findOut');
     if (!el) return;
     el.innerHTML = !found || findText.trim().length < 2 ? '' : !found.list.length ? `<p class="hint">${T('No player by that name.')}</p>`
-      : found.list.map((p) => `<div class="fol-row"><span class="who"><b><button type="button" class="namebtn" data-prof="${p.id}">${esc(p.name)}</button></b>${p.followsMe ? ` <em>${T('Follows you')}</em>` : ''} <i>${p.rating}${p.provisional ? '?' : ''}</i></span><span class="acts">${folBtn(p.id, p.following)}</span></div>`).join('');
+      : found.list.map((p) => `<div class="fol-row"><span class="who"><b><button type="button" class="namebtn" data-prof="${p.id}">${avHtml(p)}${esc(p.name)}</button></b>${p.followsMe ? ` <em>${T('Follows you')}</em>` : ''} <i>${p.rating}${p.provisional ? '?' : ''}</i></span><span class="acts">${folBtn(p.id, p.following)}</span></div>`).join('');
   }
   function renderFollowing() {
     const el = $('folOut');
@@ -334,7 +336,7 @@
     const diff = account && !mine && !p.provisional && !account.provisional ? p.rating - account.rating : null;
     const pr = p.presence;
     return `<div class="pf">
-      <div class="pf-head"><div class="pf-card ${su === 'H' || su === 'D' ? 'red' : ''}"><b>${r}</b><span>${sign[su]}</span></div>
+      <div class="pf-head">${mine ? `<button type="button" class="avwrap" data-av="pick" title="${T('Change picture')}">${avHtml(p, 'huge')}</button>` : avHtml(p, 'huge')}
         <div><h3>${esc(p.name)}${mine ? ` <em>(${T('you')})</em>` : ''}</h3><p class="pf-title">${T(title[0])} · ${T(title[1])}</p>
         ${p.since ? `<p class="pf-sub">${T('Playing since {0}', new Date(p.since).toLocaleDateString(document.documentElement.lang === 'ml' ? 'ml-IN' : 'en-GB', { month: 'long', year: 'numeric' }))}</p>` : ''}</div></div>
       <div class="pf-tiles">${tile(`${p.rating}${p.provisional ? '?' : ''}`, 'Rating')}${tile(p.rank ? `#${p.rank}` : '–', 'Rank')}${tile(p.hands, 'Hands')}${tile(`${won}%`, 'Hands won')}${tile(p.bids ? `${made}%` : '–', 'Contracts made')}${tile(p.matches ? `${p.matches_won}/${p.matches}` : '–', 'Matches won')}</div>
@@ -346,7 +348,7 @@
       ${badges.length ? `<ul class="pf-badges">${badges.map((b) => `<li><span>${b[1]}</span>${T(b[2])}</li>`).join('')}</ul>` : `<p class="pf-sub">${T('No badges yet. They come with hands played.')}</p>`}
       ${pr ? `<p class="pf-sub"><span class="pf-dot${pr.online ? ' on' : ''}"></span>${whereText(pr)}</p>` : ''}
       <div class="row pf-acts">${p.canFollow ? `${p.followsMe ? `<em class="pf-fm">${T(p.following ? 'Friend' : 'Follows you')}</em>` : ''}${pr ? goBtns(pr) : ''}${folBtn(p.id, p.following)}` : ''}
-        ${!account && followsOn ? `<em class="pf-fm">${T('Sign in to follow players.')}</em>` : ''}<button type="button" class="btn" data-close>${T('Close')}</button></div></div>`;
+        ${!account && followsOn ? `<em class="pf-fm">${T('Sign in to follow players.')}</em>` : ''}${mine ? `<button type="button" class="btn" data-av="pick">${T('Change picture')}</button>` : ''}${throwBtn(profSeat, p.id)}<button type="button" class="btn" data-close>${T('Close')}</button></div></div>`;
   }
   // ---- The year's recap (src/recap.js): a run of cards for the signed-in player, opened from the lobby button.
   // Shown until the end of January after the year. The numbers come from the server; the wording is here.
@@ -435,14 +437,68 @@
   });
   socket.on('errorMsg', () => { if (!$('recap').classList.contains('hidden') && !recap) closeRecap(); });
 
-  let profOpen = null;
+  let profOpen = null, profSeat = null;   // profSeat: the card was opened from this seat at the table (it then offers "Throw something")
+  const throwBtn = (seat, pid) => (seat === null || !room || !room.reactions || room.mySeat === null || !room.seats[seat] || room.seats[seat].kind === 'empty' || (pid !== undefined && room.seats[seat].pid !== pid) ? ''
+    : `<button type="button" class="btn" data-throwat="${seat}">${T(seat === room.mySeat ? 'Show a sticker' : 'Throw something')}</button>`);
   socket.on('profile', (p) => { if (!p) return; profOpen = p.id; openModal(profileHtml(p), true, 'profile'); });
+
+  // ---- Pictures (public/avatars.js): everyone has one. The default is the name's first letter on a colour
+  // worked out from the name; a player, guest or registered, may pick one of the built-in pictures instead.
+  // A guest's choice lives in this browser (g56avatar) and goes with their seat; a registered player's is
+  // kept on the account.
+  const avColour = (name) => { let h = 0; for (const ch of String(name || '?')) h = (h * 31 + ch.codePointAt(0)) % 360; return `hsl(${h} 38% 36%)`; };
+  function avHtml(o, size = '') {
+    const a = o && o.avatar && AVATARS.byId[o.avatar], bot = o && o.kind === 'bot';
+    const sign = a ? a.sign : bot ? '🤖' : esc([...String((o && o.name) || '?').trim()][0] || '?').toUpperCase();
+    return `<span class="av ${size}${a || bot ? ' pic' : ''}" style="background:${a ? a.bg : bot ? '#3D4652' : avColour(o && o.name)}" aria-hidden="true">${sign}</span>`;
+  }
+  const myAvatar = () => (account ? account.avatar || '' : store.get('g56avatar', ''));
+  function avatarButton() { $('avBtn').innerHTML = avHtml({ avatar: myAvatar(), name: account ? account.name : $('nameInput').value }, 'mid'); }
+  function pickAvatar() {
+    const cur = myAvatar(), nm = account ? account.name : $('nameInput').value;
+    openModal(`<h2>${T('Choose your picture')}</h2><p class="sub">${T('It shows on your seat, on the leaderboard and on your profile.')}</p>
+      <div class="av-grid"><button type="button" class="av-opt${cur ? '' : ' on'}" data-av="">${avHtml({ name: nm }, 'big')}<span>${T('My initial')}</span></button>
+      ${AVATARS.list.map((a) => `<button type="button" class="av-opt${cur === a.id ? ' on' : ''}" data-av="${a.id}">${avHtml({ avatar: a.id }, 'big')}</button>`).join('')}</div>
+      <div class="row"><button type="button" class="btn" data-close>${T('Close')}</button></div>`, true, 'avatar');
+  }
+  socket.on('avatar', (id) => { store.set('g56avatar', id || ''); avatarButton(); });
+  $('avBtn').onclick = pickAvatar;
+  $('nameInput').addEventListener('input', avatarButton);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-av]');
+    if (!b) return;
+    if (b.dataset.av === 'pick') return pickAvatar();
+    socket.emit('avatar', { id: b.dataset.av });
+    store.set('g56avatar', b.dataset.av);
+    closeModal(); avatarButton();
+  });
+
+  // ---- A seat's card: tap a name or picture at the table. A registered player's is their profile; a guest
+  // and a bot get a short card of their own. From a seat the card also offers the throw panel.
+  function seatCard(i) {
+    const s = room && room.seats[i];
+    if (!s || s.kind === 'empty') return;
+    profSeat = i;
+    if (s.pid) return socket.emit('profile', { id: s.pid });
+    const bot = s.kind === 'bot', char = bot && BOT_CHAR[s.name];
+    openModal(`<div class="pf"><div class="pf-head">${avHtml(s, 'huge')}<div><h3>${esc(nameOf(i))}${i === room.mySeat ? ` <em>(${T('you')})</em>` : ''}</h3>
+        <p class="pf-title">${bot ? `${T('Bot')}${char && CHAR_NAME[char] ? ` · ${CHAR_NAME[char]}` : ''}` : T('Guest')}</p></div></div>
+      <p class="pf-sub">${bot ? T('A bot has no record or rating. Meet them all on the home page.') : T('A guest has no record or rating. Sign in from the home page to get a profile, a rating and a place on the leaderboard.')}</p>
+      <div class="row pf-acts">${!bot && i === room.mySeat ? `<button type="button" class="btn" data-av="pick">${T('Change picture')}</button>` : ''}${throwBtn(i)}<button type="button" class="btn" data-close>${T('Close')}</button></div></div>`, true, 'profile');
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-throwat]'), b = e.target.closest('[data-seatcard]');
+    if (t) { closeModal(); openReactPanel(Number(t.dataset.throwat)); return; }
+    if (!b) return;
+    const kind = $('modal').dataset.kind, busy = !$('modal').classList.contains('hidden') && kind !== 'profile' && kind !== 'avatar';   // a game pop-up is up: leave it
+    if (!busy) seatCard(Number(b.dataset.seatcard));
+  });
   socket.on('followed', ({ id }) => { if (profOpen === id && $('modal').dataset.kind === 'profile' && !$('modal').classList.contains('hidden')) socket.emit('profile', { id }); });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-prof]');
     if (!b) return;
     const busy = !$('modal').classList.contains('hidden') && $('modal').dataset.kind !== 'profile';   // a game pop-up is up: leave it
-    if (!busy) socket.emit('profile', { id: Number(b.dataset.prof) });
+    if (!busy) { profSeat = null; socket.emit('profile', { id: Number(b.dataset.prof) }); }
   });
   function openBoard() {
     acctView = 'board';
@@ -1187,9 +1243,9 @@
     if (!g || !g.lastTrick) return toast(T('No trick has been completed yet.'));
     openModal(`
       <h2>${T('Last trick')}</h2>
-      <p>${T('{0} won it for {1} ({2} pts).', esc(nameOf(g.lastTrick.winner)), teamName(g.lastTrick.winner % 2), g.lastTrick.points)}</p>
+      <p>${T('{0} won it for {1} ({2} pts).', nameBtn(g.lastTrick.winner), teamName(g.lastTrick.winner % 2), g.lastTrick.points)}</p>
       <div class="mini-trick">${g.lastTrick.cards.map((x) => `
-        <figure class="${x.seat === g.lastTrick.winner ? 'win' : ''}">${cardHTML(x.card)}<figcaption>${esc(nameOf(x.seat))}</figcaption></figure>`).join('')}
+        <figure class="${x.seat === g.lastTrick.winner ? 'win' : ''}">${cardHTML(x.card)}<figcaption>${nameBtn(x.seat)}</figcaption></figure>`).join('')}
       </div>
       <div class="row"><button class="btn primary" data-close>${T('Close')}</button></div>`, true);
   };
@@ -1279,7 +1335,7 @@
   }
   if (location.hostname === 'localhost') window.demoKunukku = (t = 0) => kunukkuKayaral(t);
   // Who takes the kunukku off: several seats at once is always one team (match won, or first hand made), else one player.
-  const shedWho = (seats) => (seats.length > 1 ? teamName(room.seats[seats[0]].team) : esc(nameOf(seats[0])));
+  const shedWho = (seats) => (seats.length > 1 ? teamName(room.seats[seats[0]].team) : nameBtn(seats[0]));
   // Kunukku comes off: it is plucked from each seat in `shedding`, flies to the middle of the table and
   // breaks into pieces there, under a "Kunukku oori!" caption.
   function kunukkuSmash(after) {
@@ -1500,6 +1556,8 @@
   // ------------------------------------------------------------ helpers
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   // bots' names follow the language; a player's own name is shown as typed
+  // a seat's name as a button that opens that player's card (profile, guest card or bot card)
+  const nameBtn = (seat) => `<button type="button" class="namebtn" data-seatcard="${seat}">${esc(nameOf(seat))}</button>`;
   function nameOf(seat) { const s = room.seats[seat]; return s && s.name ? (s.kind === 'bot' ? Lang.botName(s.name) : s.name) : T('Seat {0}', seat + 1); }
   const rawTeam = (t) => T((room && room.teamNames && room.teamNames[t]) || TEAM_DEFAULT[t]);   // "Team A" follows the language, a typed name does not
   function teamName(t) { return esc(rawTeam(t)); }   // always used inside HTML
@@ -1651,7 +1709,7 @@
     $('contractChip').classList.toggle('hidden', !c);
     if (c) {
       const [win, lose] = c.value >= 56 ? [4, 5] : c.value >= 48 ? [3, 4] : c.value >= 40 ? [2, 3] : [1, 2];
-      $('contractChip').innerHTML = `${T('<b>{0}</b> needs {1}{2} for {3}', esc(nameOf(c.seat)), colourSuits(esc(bidText(c.value, c.suit, c.hasJack))), c.mult > 1 ? ` ×${c.mult}` : '', teamName(c.team))}
+      $('contractChip').innerHTML = `${T('<b>{0}</b> needs {1}{2} for {3}', nameBtn(c.seat), colourSuits(esc(bidText(c.value, c.suit, c.hasJack))), c.mult > 1 ? ` ×${c.mult}` : '', teamName(c.team))}
         <span class="stake">${T('wins {0}, loses {1} chips', win * c.mult, lose * c.mult)}</span>`;
     }
   }
@@ -1731,7 +1789,7 @@
         if (s.kind === 'human' && !isMe && (host || seated))
           actions += `<button class="btn small ghost" data-kick="${s.seat}">${g ? T('Replace with bot') : T('Remove')}</button>`;
         body = `${s.kunukku || shedding.has(s.seat) ? `<span class="kunukku" title="${T(KUNUKKU_TIP)}">${KUNUKKU}</span>` : ''}${g && g.phase === 'playing' && !firstLead ? `<span class="cnt" title="${T('Cards in hand')}">${g.handCounts[s.seat]}</span>` : ''}${toks.length ? `<div class="toks">${toks.join('')}</div>` : ''}
-          <div class="nm">${anyBot ? T('Any bot') : esc(nameOf(s.seat))}${s.verified ? (s.pid ? ` <button type="button" class="tick" data-prof="${s.pid}" title="${T('Profile')}" aria-label="${T('Profile')}">✓</button>` : ` <span class="tick" title="${T('Registered player')}">✓</span>`) : ''}${g && s.tuned ? ` <svg viewBox="0 0 16 16" width=".85em" height=".85em" fill="currentColor" style="vertical-align:-.08em"><title>${T('Bids with numbers tuned on human play')}</title><circle cx="8" cy="5" r="3.2"/><path d="M2 15c0-3.6 2.7-5.6 6-5.6s6 2 6 5.6z"/></svg>` : ''}</div>${meta.length ? `<div class="meta">${meta.join(' ')}</div>` : ''}
+          <div class="nm">${anyBot ? T('Any bot') : `<button type="button" class="avwrap" data-seatcard="${s.seat}" aria-label="${T('Profile')}">${avHtml(s)}</button>${nameBtn(s.seat)}`}${s.verified ? ` <span class="tick" title="${T('Registered player')}">✓</span>` : ''}${g && s.tuned ? ` <svg viewBox="0 0 16 16" width=".85em" height=".85em" fill="currentColor" style="vertical-align:-.08em"><title>${T('Bids with numbers tuned on human play')}</title><circle cx="8" cy="5" r="3.2"/><path d="M2 15c0-3.6 2.7-5.6 6-5.6s6 2 6 5.6z"/></svg>` : ''}</div>${meta.length ? `<div class="meta">${meta.join(' ')}</div>` : ''}
           ${actions ? `<div class="seat-actions">${actions}</div>` : ''}`;
       }
       return `<div class="${cls.join(' ')}" data-seat="${s.seat}" style="left:${x}%;top:${y}%" title="${teamName(s.team)}">${said}${stack}${body}</div>`;
@@ -1778,10 +1836,10 @@
     if (!g || !g.dealt) return toast(T('Hands are shown only after the hand is over.'));
     const c = g.contract;
     openModal(`<h2>${T('Hand {0}: the deal', g.handNo)}</h2>
-      <p class="sub">${T('{0} played {1}. {2} dealt.', esc(nameOf(c.seat)), bidText(c.value, c.suit, c.hasJack), esc(nameOf(g.dealer)))}</p>
+      <p class="sub">${T('{0} played {1}. {2} dealt.', nameBtn(c.seat), bidText(c.value, c.suit, c.hasJack), nameBtn(g.dealer))}</p>
       <div class="deal-list">${g.dealt.map((cards, seat) => `
         <div class="deal-row t${seat % 2} ${seat === c.seat ? 'bidder' : ''}">
-          <div class="who t${seat % 2}">${esc(nameOf(seat))}</div>
+          <div class="who t${seat % 2}">${nameBtn(seat)}</div>
           <div class="deal-cards">${cards.map((x) => cardHTML(x)).join('')}</div>
         </div>`).join('')}</div>
       <div class="row"><button class="btn primary" data-close>${T('Close')}</button></div>`, true);
@@ -1819,7 +1877,7 @@
       $('concedeWithdraw').onclick = () => socket.emit('concede', { action: 'withdraw' });
     } else {
       openModal(`<h2>${T('Concede the hand?')}</h2>
-        <p>${T('<b>{0}</b> wants {1} to give up this hand and pay {2} to {3}.', esc(nameOf(cc.by)), teamName(team), concedeStake(g, team), teamName(1 - team))}</p>
+        <p>${T('<b>{0}</b> wants {1} to give up this hand and pay {2} to {3}.', nameBtn(cc.by), teamName(team), concedeStake(g, team), teamName(1 - team))}</p>
         <div class="row"><button class="btn warn" id="concedeAgree">${T('Agree')}</button><button class="btn" id="concedeDecline">${T('Play on')}</button></div>`, false, 'concede');
       $('concedeAgree').onclick = () => socket.emit('concede', { action: 'agree' });
       $('concedeDecline').onclick = () => socket.emit('concede', { action: 'decline' });
@@ -1854,21 +1912,21 @@
     if (g.phase === 'bidding') {
       // The mat holds only the standing bid; each player's own call sits beside their seat.
       const h = g.bidding.high;
-      const waiting = g.turn === room.mySeat ? T('Your call') : T('{0} to call', `<span class="who t${g.turn % 2}">${esc(nameOf(g.turn))}</span>`);
+      const waiting = g.turn === room.mySeat ? T('Your call') : T('{0} to call', `<span class="who t${g.turn % 2}">${nameBtn(g.turn)}</span>`);
       const dbl = g.bidding.doubled ? `<span class="dbl">${g.bidding.doubled === 2 ? T('Redoubled') : T('Doubled')}</span>` : '';
       const hk = h ? `${g.handNo}:${h.seat}:${h.value}:${h.suit}` : '';
       const pulse = h && hk !== lastHighKey ? ' pulse' : '';
       lastHighKey = hk;
       c.innerHTML = h
         ? `<div class="bidval${pulse}">${colourSuits(suitBtnText(h.value, h.suit, h.hasJack))}</div>
-           <div class="sub"><span class="who t${h.seat % 2}">${esc(nameOf(h.seat))}</span> ${dbl}</div>
+           <div class="sub"><span class="who t${h.seat % 2}">${nameBtn(h.seat)}</span> ${dbl}</div>
            <div class="sub wait">${waiting}</div>`
         : `<div class="sub">${T('Hand {0}', g.handNo)}</div><div class="sub wait">${waiting}</div>`;
       return;
     }
     if (g.phase === 'selfraise') {
       const h = g.bidding.high;
-      const who = `<span class="who t${g.turn % 2}">${esc(nameOf(g.turn))}</span>`;
+      const who = `<span class="who t${g.turn % 2}">${nameBtn(g.turn)}</span>`;
       const line = g.turn === room.mySeat
         ? (g.bidding.doubled ? T('You won the bid (doubled) — keep it, raise, or change suit') : T('You won the bid — keep it or raise to a higher tier'))
         : (g.bidding.doubled ? T('{0} won the bid (doubled) — deciding whether to keep, raise or change suit', who) : T('{0} won the bid — deciding whether to raise', who));
@@ -1877,7 +1935,7 @@
       return;
     }
     if (g.phase === 'playing') {
-      c.innerHTML = g.trick.cards.length ? '' : `<div class="sub">${g.turn === room.mySeat ? T('Trick {0} of {1} · your lead', g.trickNo + 1, g.handSize || 8) : T('Trick {0} of {1} · {2} leads', g.trickNo + 1, g.handSize || 8, esc(nameOf(g.turn)))}</div>`;
+      c.innerHTML = g.trick.cards.length ? '' : `<div class="sub">${g.turn === room.mySeat ? T('Trick {0} of {1} · your lead', g.trickNo + 1, g.handSize || 8) : T('Trick {0} of {1} · {2} leads', g.trickNo + 1, g.handSize || 8, nameBtn(g.turn))}</div>`;
       return;
     }
     if (endSeq && (g.phase === 'handover' || g.phase === 'matchover')) { c.innerHTML = ''; return; }   // the result screens are still playing
@@ -2109,7 +2167,7 @@
     const r = g.result, c = r.contract;
     if (r.void) {
       openModal(`<h2>${T('Hand void')}</h2>
-        <p>${T('{0} bid {1}, but {2} holds no {3}. No chips change; the deal passes to the next player.', esc(nameOf(c.seat)), bidText(c.value, c.suit, c.hasJack), teamName(r.voidTeam), SUIT_NAME[c.suit])}</p>
+        <p>${T('{0} bid {1}, but {2} holds no {3}. No chips change; the deal passes to the next player.', nameBtn(c.seat), bidText(c.value, c.suit, c.hasJack), teamName(r.voidTeam), SUIT_NAME[c.suit])}</p>
         ${room.isHost ? '' : `<p class="sub">${T('The host deals the next hand.')}</p>`}
         <div class="row">
           <button class="btn" data-hands>${T('Show the initial hands')}</button>
@@ -2135,7 +2193,7 @@
       const reviewBox = rv ? `<div id="reviewBox" class="review" data-key="${esc(rv.key)}">${reviewHTML(rv, c, bt)}</div>` : '';
       openModal(`
       <h2>${verdict}</h2>
-      <p>${T('{0} bid {1}{2}. ', esc(nameOf(c.seat)), bidText(c.value, c.suit, c.hasJack), c.mult > 1 ? ` ×${c.mult}` : '')}${flow}</p>
+      <p>${T('{0} bid {1}{2}. ', nameBtn(c.seat), bidText(c.value, c.suit, c.hasJack), c.mult > 1 ? ` ×${c.mult}` : '')}${flow}</p>
       ${!conceded && g.trickNo < (g.handSize || 8) ? `<p class="sub">${T(r.made ? 'Stopped after trick {0}: target reached.' : 'Stopped after trick {0}: target out of reach.', g.trickNo)}</p>` : ''}
       <div class="tally">
         <span>${T('{0} points', teamName(0))}</span><span class="v">${r.points[0]}</span>

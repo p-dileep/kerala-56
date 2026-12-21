@@ -90,7 +90,8 @@
     <button type="button" id="recapBtn" class="recap-btn hidden"><span class="rb-year">2026</span><span class="rb-txt"><b data-t>Your 2026 recap</b><em data-t>Your year at the 56 table, card by card</em></span><span class="rb-go" aria-hidden="true">→</span></button>
     <label class="field f-name">
       <span><span data-t>Your name</span> <em class="req" data-t>(required)</em></span>
-      <input id="nameInput" maxlength="18" autocomplete="nickname" placeholder="e.g. BGK" data-t="placeholder" required>
+      <span class="name-row"><button type="button" id="avBtn" class="av-btn" title="Change picture" aria-label="Change picture" data-t="title aria"></button>
+      <input id="nameInput" maxlength="18" autocomplete="nickname" placeholder="e.g. BGK" data-t="placeholder" required></span>
     </label>
     <div class="group-label"><span data-t>Public tables</span><em data-t>Open to everyone. Walk in and pick a seat.</em></div>
     <div class="fixed-tables">
@@ -219,6 +220,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/lang.js"></script>
 <script src="/reactions.js"></script>
+<script src="/avatars.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

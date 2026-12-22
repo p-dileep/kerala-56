@@ -313,7 +313,11 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 .seat.ingame:not(.empty) .seat-actions { display: none; }
 .seat.ingame:not(.empty):hover .seat-actions, .seat.ingame:not(.empty):focus-within .seat-actions { display: flex; }
 @media (hover: none) { .seat.ingame:not(.empty) .seat-actions { display: none; } .seat.ingame:not(.empty).open .seat-actions { display: flex; } }
-.seat .nm { font-weight: 700; color: var(--ivory); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.seat .nm { font-weight: 700; color: var(--ivory); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; display: flex; align-items: center; justify-content: center; gap: .25em; }
+/* the name is a button: a browser swaps a whole button that does not fit for "…", so the name itself is the part
+   that shortens ("Gopalakri…"), and the picture, tick and "(you)" beside it keep their size */
+.seat .nm > * { flex: none; } .seat .nm .av { margin-right: 0; }
+.seat .nm > .namebtn { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 .seat .meta { font-size: .78rem; opacity: .7; white-space: nowrap; }
 .seat .rt { font-size: .78rem; font-weight: 600; opacity: .85; font-variant-numeric: tabular-nums; line-height: 1.1; }   /* a registered player's rating, under the name */
 .seat .said {

@@ -293,6 +293,7 @@
     'Rating': 'റേറ്റിങ്',
     'Leaderboard': 'ലീഡർബോർഡ്',
     'Friends': 'കൂട്ടുകാർ',
+    'you': 'ഞാൻ',
     'Change picture': 'ചിത്രം മാറ്റൂ',
     'Choose your picture': 'നിങ്ങളുടെ ചിത്രം തിരഞ്ഞെടുക്കൂ',
     'It shows on your seat, on the leaderboard and on your profile.': 'നിങ്ങളുടെ സീറ്റിലും ലീഡർബോർഡിലും പ്രൊഫൈലിലും ഇത് കാണിക്കും.',

@@ -313,13 +313,23 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 .seat.ingame:not(.empty) .seat-actions { display: none; }
 .seat.ingame:not(.empty):hover .seat-actions, .seat.ingame:not(.empty):focus-within .seat-actions { display: flex; }
 @media (hover: none) { .seat.ingame:not(.empty) .seat-actions { display: none; } .seat.ingame:not(.empty).open .seat-actions { display: flex; } }
-.seat .nm { font-weight: 700; color: var(--ivory); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; display: flex; align-items: center; justify-content: center; gap: .25em; }
-/* the name is a button: a browser swaps a whole button that does not fit for "…", so the name itself is the part
-   that shortens ("Gopalakri…"), and the picture, tick and "(you)" beside it keep their size */
-.seat .nm > * { flex: none; } .seat .nm .av { margin-right: 0; }
-.seat .nm > .namebtn { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
-.seat .meta { font-size: .78rem; opacity: .7; white-space: nowrap; }
-.seat .rt { font-size: .78rem; font-weight: 600; opacity: .85; font-variant-numeric: tabular-nums; line-height: 1.1; }   /* a registered player's rating, under the name */
+/* a seat reads like a name card: the picture on the left, and beside it the WHOLE name (18 letters at most) with
+   one small line under it (tick + rating + "you" for a person, "bot · Bold" for a bot). Nothing shares the
+   name's line, a name over 12 letters is set a size smaller, and on a narrow screen it may take a second line:
+   it is never cut. */
+.seat .nm { display: flex; align-items: center; justify-content: center; gap: .5em; text-align: left; color: var(--ivory); }
+.seat.empty .nm { font-weight: 700; }
+.seat .nm .avwrap { flex: none; display: grid; }
+.seat .nm .av { margin-right: 0; width: 2.05em; height: 2.05em; font-size: .95em; } .seat .nm .av.pic { width: 1.7em; height: 1.7em; font-size: 1.2em; }
+.seat .who { min-width: 0; font-weight: 700; white-space: nowrap; line-height: 1.15; }
+.seat .who .namebtn { display: block; }
+.seat .who.long .namebtn { font-size: .88em; letter-spacing: -.01em; }
+.seat .nm .who.long .namebtn { max-width: 172px; }   /* wide enough for 18 letters on one line at the smaller size */
+.seat .sub { display: flex; align-items: center; gap: .4em; margin-top: 2px; font-size: .76rem; font-weight: 400; line-height: 1.2; white-space: nowrap; }
+.seat .sub > span { opacity: .78; } .seat .sub i { font-style: normal; opacity: .4; }
+.seat .sub .tick { opacity: 1; margin-right: .3em; font-size: .9em; color: #4FBF86; font-weight: 700; } .seat .sub .rt { font-weight: 600; font-variant-numeric: tabular-nums; opacity: .92; }
+.seat .sub .you { text-transform: uppercase; letter-spacing: .08em; font-size: .88em; }
+.seat .who .meta { font-weight: 400; margin-top: 1px; }
 .seat .said {
   position: absolute; left: 50%; top: -12px; transform: translate(-50%, -100%);
   background: var(--ivory); color: var(--ink); border-radius: 10px; padding: 4px 10px 2px; font-weight: 700; white-space: nowrap;
@@ -336,7 +346,6 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 .seat .seat-actions .btn { white-space: nowrap; }
 .seat .seat-actions { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
 .seat.empty { border-style: dashed; border-color: rgba(var(--mist-rgb),.35); background: rgba(var(--panel-rgb),.6); }
-.seat.me .nm::after { content: ' (you)'; font-weight: 400; opacity: .7; }
 /* kunukku: the loser's ear-drop (ear + leaf rib + baby coconut), hooked on the seat's lower right corner; the coconut swings */
 .kunukku { display: inline-block; width: 46px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
 .kunukku svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -658,8 +667,10 @@ body.four .log .su-C { color: #8FD9A8 !important; }
   .arena { margin: 0 8px 4px; }
   .mat { inset: 12% calc(50% - var(--sw) * .40); }
   .seat { min-width: 0; padding: 5px 8px 3px; font-size: .85rem; }
-  .seat .nm { max-width: 112px; }   /* room for the picture beside the name */
-  #table.p8 .seat .nm { max-width: 84px; } #table.p8 .seat .av { display: none; }   /* eight seats: no room for pictures */
+  /* a long name takes a second line, at a space if it has one; width: max-content keeps a seat near the screen
+     edge from squeezing the name into a column of letters (keepSeatsOnScreen then nudges the seat inwards) */
+  .seat .nm .namebtn { width: max-content; max-width: 124px; white-space: normal; overflow-wrap: break-word; }
+  #table.p8 .seat .nm .namebtn { max-width: 92px; margin: 0 auto; } #table.p8 .seat .nm { text-align: center; } #table.p8 .seat .sub { justify-content: center; } #table.p8 .seat .avwrap { display: none; }   /* eight seats: no room for pictures */
   .seat .seat-actions { gap: 4px; margin-top: 4px; }
   .seat .seat-actions .btn { padding: .35em .6em .2em; font-size: .78rem; }
   .hand { --cw: min(64px, calc((100vw - 28px) / 6.2)); padding-top: 14px; }
@@ -744,7 +755,7 @@ body.four .log .su-C { color: #8FD9A8 !important; }
   .center .sub { font-size: .82rem; margin-top: 2px; }
   .center .sub.wait { margin-top: 6px; }
   .seat { min-width: 0; padding: 3px 8px 2px; font-size: .78rem; border-radius: 10px; }
-  .seat .nm { max-width: 90px; }
+  .seat .nm .namebtn { width: max-content; max-width: 124px; white-space: normal; overflow-wrap: break-word; }
   .seat .meta { display: none; }
   .seat .said { padding: 2px 8px 1px; font-size: .85rem; }
   .seat .said.high { font-size: .95rem; }
@@ -805,7 +816,6 @@ body:not(.lang-ml) .ml-only, body.lang-ml .en-only { display: none; }
 body.lang-ml, body.lang-ml * { letter-spacing: 0 !important; }
 body.lang-ml .btn { padding-top: .6em; padding-bottom: .6em; line-height: 1.35; }
 body.lang-ml .center .big, body.lang-ml .cheer .team, body.lang-ml .modal-card h2 { line-height: 1.35; }
-body.lang-ml .seat.me .nm::after { content: ' (ഞാൻ)'; }
 body.lang-ml .deal-row.bidder .who::after { content: ' (വിളി)'; }
 
 /* captain seats: badge and the team's chip stack */

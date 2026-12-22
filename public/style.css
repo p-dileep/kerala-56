@@ -308,7 +308,7 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 .seat.turn { box-shadow: 0 0 0 4px rgba(251,246,233,.85), 0 0 28px rgba(251,246,233,.5); }
 .seat .toks { position: absolute; left: 8px; top: -9px; display: flex; gap: 4px; }
 .seat .tok { background: var(--ivory); color: var(--ink); border-radius: 999px; padding: 1px 7px 0; font-weight: 700; font-size: .68rem; line-height: 1.3; }
-.seat .cnt { position: absolute; right: 8px; top: 4px; font-size: .72rem; font-weight: 700; opacity: .65; }
+.seat .cnt { position: absolute; right: 8px; top: -10px; font-size: .68rem; font-weight: 700; line-height: 1.3; background: rgba(var(--panel-rgb),.92); color: var(--mist); border-radius: 999px; padding: 1px 7px 0; }   /* cards left: a small tab on the seat's top edge, clear of the name */
 .seat.away { opacity: .55; }
 .seat.ingame:not(.empty) .seat-actions { display: none; }
 .seat.ingame:not(.empty):hover .seat-actions, .seat.ingame:not(.empty):focus-within .seat-actions { display: flex; }
@@ -418,7 +418,7 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 .big-btn .live { display: inline-block; background: #c4161c; color: #fff; border-radius: 999px; padding: 0 7px; font-size: .7rem; letter-spacing: .08em; animation: livepulse 1.4s ease-in-out infinite; }
 @keyframes livepulse { 50% { opacity: .55; } }
 .big-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 10px; }
-.big-btn .sub { font-size: .78rem; font-weight: 400; opacity: .85; }
+.big-btn .sub { font-size: .78rem; font-weight: 400; opacity: .92; }
 /* narrow phones: the language button drops below the wordmark when it does not fit; squarer table buttons keep long
    (Malayalam) titles inside the yellow */
 @media (max-width: 480px) { .wordmark { flex-wrap: wrap; } .big-btn { border-radius: 22px; } }
@@ -469,15 +469,35 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 .review h3 { margin: 0 0 4px; font-size: .9rem; font-weight: 600; opacity: .75; }
 .review p { margin: 3px 0; }
 .review .grade { font-size: .88em; opacity: .75; white-space: nowrap; }
-.rp-calls { font-size: .9rem; }
+/* the replay: a head line (hand, date, contract), the whole auction as a running line, then the trick and the hands */
+.rp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; } .rp-head h2 { margin: 0; }
+.rp-head .rp-contract { margin-left: auto; font-weight: 700; } .rp-head .rp-contract .who.t0 { color: var(--teamA-dk); } .rp-head .rp-contract .who.t1 { color: var(--teamB-dk); }
+.rp-calls { font-size: .9rem; list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 0; }
+.rp-calls li:not(:last-child)::after { content: '·'; margin: 0 .5em; opacity: .45; }
+.rp-calls li.now { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.rp-end { margin: 8px 0 2px; } .rp-tag { font-style: normal; font-weight: 400; font-size: .78em; opacity: .65; }
+.modal-card .replay-ctl #rpPlay { min-width: 104px; }
 .rp-calls .who, .modal-card .mini-trick .who, .modal-card .sub .who { font-weight: 700; }
 .rp-calls .who.t0, .modal-card .mini-trick .who.t0, .modal-card .sub .who.t0 { color: var(--teamA-dk); }
 .rp-calls .who.t1, .modal-card .mini-trick .who.t1, .modal-card .sub .who.t1 { color: var(--teamB-dk); }
 .modal-card .replay-ctl { justify-content: center; align-items: center; margin-top: 6px; }
 .modal-card .replay-ctl .btn { min-width: 44px; }
-.deal-list.replay .deal-row { grid-template-columns: 84px 1fr; }
-.deal-list.replay .deal-cards { --cw: 30px; gap: 3px; flex-wrap: nowrap; }
-.deal-list.replay .who.t0 { color: var(--teamA-dk); } .deal-list.replay .who.t1 { color: var(--teamB-dk); }
+/* the six or eight hands: plain rows with the team shown by a bar at the left (no tinted boxes); every card of a
+   hand fits on one line, on a phone the name moves above its cards and the cards size themselves to the width */
+.deal-list.replay { max-height: none; gap: 0; }
+.deal-list.replay .deal-row { grid-template-columns: 118px 1fr; background: none; border-radius: 0; border-left: 4px solid var(--teamA-dk); padding: 5px 0 5px 10px; }
+.deal-list.replay .deal-row.t1 { border-left-color: var(--teamB-dk); }
+.deal-list.replay .deal-row + .deal-row { border-top: 1px solid rgba(0,0,0,.08); }
+.deal-list.replay .deal-row .who { color: var(--ink); overflow-wrap: anywhere; line-height: 1.15; }
+.deal-list.replay .deal-cards { --cw: 34px; gap: 3px; flex-wrap: nowrap; min-height: calc(var(--cw) * 1.4); }
+.rp-auction { margin: 6px 0; font-size: .9rem; } .rp-auction summary { cursor: pointer; font-weight: 600; } .rp-auction .rp-calls { max-height: none; }
+@media (max-width: 560px) {
+  .deal-list.replay .deal-row { grid-template-columns: 1fr; gap: 2px; padding: 4px 0 6px 8px; }
+  .deal-list.replay .deal-row .who { font-size: .85rem; }
+  .deal-list.replay .deal-cards { --cw: calc((100vw - 112px) / 8); }
+  .modal-card .replay-ctl { flex-wrap: nowrap; gap: 6px; } .modal-card .replay-ctl .btn { min-width: 0; padding-left: 12px; padding-right: 12px; }
+  .modal-card .replay-ctl #rpPlay { min-width: 92px; } .modal-card .replay-ctl span { font-size: .8rem; white-space: nowrap; }
+}
 /* ---------------------------------------------------------- cards */
 .card {
   width: var(--cw); height: calc(var(--cw) * 1.42); border-radius: var(--radius-card);
@@ -586,7 +606,7 @@ body.four .log .su-C { color: #8FD9A8 !important; }
 .deal-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; }
 .deal-row.t0 { background: rgba(var(--teamA-rgb),.14); } .deal-row.t1 { background: rgba(var(--teamB-rgb),.14); }
 .deal-row.bidder .who::after { content: ' (bid)'; font-weight: 400; opacity: .7; }
-.deal-row .who { font-weight: 700; } .deal-row .who.t0 { color: var(--teamA-lt); } .deal-row .who.t1 { color: var(--teamB-lt); }
+.deal-row .who { font-weight: 700; } .deal-row .who.t0 { color: var(--teamA-dk); } .deal-row .who.t1 { color: var(--teamB-dk); }   /* always on the ivory pop-up: the dark shade of the team colour */
 .deal-cards { display: flex; flex-wrap: wrap; gap: 4px; --cw: 42px; }
 .mini-trick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; --cw: 52px; }
 .mini-trick figure { margin: 0; text-align: center; font-size: .78rem; }
@@ -998,7 +1018,7 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
 }
 :root[data-theme="noir"] {
   --kayal: #17171A; --kayal-deep: #0A0A0C; --panel-rgb: 22,22,26; --mist: #F0EEE9; --mist-rgb: 215,210,200;
-  --kasavu: #D9475A; --on-accent: #FFFFFF; --accent-hi: #E66676; --pai: #BDB5A3; --pai-dark: #6E675A; --pai-stripe: #7D7768; --kumkum: #B3202E;
+  --kasavu: #E0566A; --on-accent: #1A0A0D; --accent-hi: #EC7382; --pai: #BDB5A3; --pai-dark: #6E675A; --pai-stripe: #7D7768; --kumkum: #B3202E;
   --bg: radial-gradient(110% 80% at 50% 30%, #2A2A30 0%, #141417 50%, #050506 100%);
   --mat-bg:
     repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
@@ -1033,8 +1053,8 @@ button.bot-card[disabled] { opacity: .38; cursor: default; }
   --mat-bg:
     repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px),
     repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at 50% 38%, rgba(255,235,215,.16), transparent 60%),
-    radial-gradient(ellipse at 50% 45%, #C17A58 0%, #A76044 55%, #7F4430 100%);
+    radial-gradient(ellipse at 50% 38%, rgba(255,235,215,.09), transparent 60%),
+    radial-gradient(ellipse at 50% 45%, #A2593B 0%, #8A4730 55%, #653323 100%);   /* deep enough for the cream text on it to read */
   --mat-edge:
     inset 0 0 0 10px #10231A, inset 0 0 0 11.5px #CDB272, inset 0 0 0 13px rgba(0,0,0,.4),
     inset 0 0 70px rgba(50,15,5,.45), 0 24px 60px rgba(0,0,0,.55);

@@ -315,12 +315,55 @@ async function yearHands(pid, year) {
     .filter((h) => h.seats && h.created_at >= from && h.created_at < to && h.seats.some((x) => x.pid === pid));
 }
 const recaps = new Map();   // pid -> { at, data }: a recap is kept a few minutes, the hands are not read again on every tap
-async function recentHands(pid, n = 5) {
+// A shared hand (docs/claude-plans/2026-12-22_shareable-hands.md): the hand log stays private, but someone who
+// played a hand may hand out a link to that one hand. The link carries the hand's id and a signature only this
+// site can make, so ids cannot be guessed or counted through. SHARE_SECRET if set, else the store's key (the same
+// on every server that shares the store), else a fresh one per run (local play: links last until the restart).
+const SHARE_KEY = crypto.createHash('sha256').update(`g56-share:${process.env.SHARE_SECRET || SUPABASE_KEY || crypto.randomBytes(16).toString('hex')}`).digest();
+const shareSig = (id) => crypto.createHmac('sha256', SHARE_KEY).update(`hand:${id}`).digest('base64url').slice(0, 14);
+const shareToken = (id) => `${id}-${shareSig(id)}`;
+function sharedId(token) {
+  const m = typeof token === 'string' && /^(\d{1,16})-([\w-]{14})$/.exec(token);
+  if (!m) return null;
+  const a = Buffer.from(m[2]), b = Buffer.from(shareSig(m[1]));
+  return a.length === b.length && crypto.timingSafeEqual(a, b) ? Number(m[1]) : null;
+}
+const HAND_COLS = 'id,created_at,players,hand_no,dealer,seats,dealt,auction,contract,played,result,review';
+// one logged hand by id (null if there is none)
+async function handById(id) {
   if (SUPABASE_URL && SUPABASE_KEY) {
-    const cols = 'id,created_at,players,hand_no,dealer,seats,dealt,auction,contract,played,result,review';
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 5000);
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/hands?select=${cols}&seats=cs.${encodeURIComponent(JSON.stringify([{ pid }]))}&order=id.desc&limit=${n}`,
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/hands?select=${HAND_COLS}&id=eq.${id}&limit=1`,
+      { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }, signal: ctrl.signal }).finally(() => clearTimeout(t));
+    if (!r.ok) throw new Error(`hands ${r.status}`);
+    return (await r.json())[0] || null;
+  }
+  if (!LOCAL_HAND_LOG || !fs.existsSync(LOCAL_HAND_LOG)) return null;
+  await localWrite;
+  for (const l of (await fs.promises.readFile(LOCAL_HAND_LOG, 'utf8')).split(/\r?\n/)) {
+    if (!l) continue;
+    const h = JSON.parse(l);
+    if (h.id === id && h.seats) return h;
+  }
+  return null;
+}
+// what anyone with the link sees: every hand, call and card; names as they were at the table; no player ids,
+// no table code and no one's private card review
+const sharedView = (h) => ({
+  share: shareToken(h.id), at: h.created_at, players: h.players, handNo: h.hand_no, dealer: h.dealer, me: -1,
+  seats: h.seats.map((x) => ({ kind: x.kind, name: x.name })),
+  dealt: h.dealt, auction: h.auction, contract: h.contract, played: h.played, result: h.result, review: null
+});
+
+const REPLAY_DAYS = 7, REPLAY_MAX = 40;   // a player's own hands: the past week, newest first
+async function recentHands(pid, n = REPLAY_MAX) {
+  const since = new Date(Date.now() - REPLAY_DAYS * 86400e3).toISOString();
+  if (SUPABASE_URL && SUPABASE_KEY) {
+    const cols = HAND_COLS;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/hands?select=${cols}&seats=cs.${encodeURIComponent(JSON.stringify([{ pid }]))}&created_at=gte.${encodeURIComponent(since)}&order=id.desc&limit=${n}`,
       { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }, signal: ctrl.signal }).finally(() => clearTimeout(t));
     if (!r.ok) throw new Error(`hands ${r.status}`);
     return r.json();
@@ -328,7 +371,7 @@ async function recentHands(pid, n = 5) {
   if (!LOCAL_HAND_LOG || !fs.existsSync(LOCAL_HAND_LOG)) return [];
   const lines = (await fs.promises.readFile(LOCAL_HAND_LOG, 'utf8')).split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
   const review = new Map(lines.filter((l) => l.review_of != null).map((l) => [l.review_of, l.review]));
-  return lines.filter((h) => h.seats && h.seats.some((x) => x.pid === pid)).slice(-n).reverse()
+  return lines.filter((h) => h.seats && h.seats.some((x) => x.pid === pid) && !(h.created_at < since)).slice(-n).reverse()
     .map((h) => ({ ...h, review: review.get(h.id) || null }));
 }
 
@@ -368,7 +411,9 @@ function broadcast(room) {
   if (g && (g.phase === 'handover' || g.phase === 'matchover') && room.loggedHand !== g.handNo) {
     room.loggedHand = g.handNo;
     updateKunukku(room);
-    queueReview(room, logHand(room));
+    const logged = logHand(room);
+    room.lastHand = { handNo: g.handNo, id: logged.id, tokens: room.seats.map((x) => (x.kind === 'human' ? x.token : null)).filter(Boolean) };   // for 'shareLast'
+    queueReview(room, logged);
     // records of the registered players at the table; their lobby card updates at once
     const ids = accounts.recordHand(room.seats.map((s) => ({ pid: s.kind === 'human' ? s.pid || null : null, human: s.kind === 'human' })), g.result, g.phase === 'matchover' ? g.winner : null,
       g.played && g.played.length ? g.played[0].seat : E.nextSeat(g.dealer, room.seats.length));   // who plays the first card
@@ -577,18 +622,35 @@ io.on('connection', (socket) => {
   };
   socket.on('register', account(accounts.register));
   socket.on('login', account(accounts.login));
-  // The signed-in player's last 5 hands, for the replay on the record card. Player ids stay on the server.
+  // The signed-in player's hands of the past week, for the replay on the record card. Player ids stay on the server.
   socket.on('myHands', async () => {
     const pid = socket.data.pid;
     if (!pid) return fail('Sign in first.');
     const rows = await recentHands(pid).catch((err) => { console.error('replay error', err.message); return null; });
     if (!rows) return fail('Replays are not available right now.');
     socket.emit('myHands', rows.map((h) => ({
-      id: h.id, at: h.created_at, players: h.players, handNo: h.hand_no, dealer: h.dealer,
+      id: h.id, share: shareToken(h.id), at: h.created_at, players: h.players, handNo: h.hand_no, dealer: h.dealer,
       me: h.seats.findIndex((x) => x.pid === pid), seats: h.seats.map((x) => ({ kind: x.kind, name: x.name })),
       dealt: h.dealt, auction: h.auction, contract: h.contract, played: h.played, result: h.result,
       review: personal(h.review, h.seats.findIndex((x) => x.pid === pid))
     })));
+  });
+  // A shared hand, for anyone who holds its link (signed in or not).
+  socket.on('sharedHand', async ({ share } = {}) => {
+    if (throttle('sharedAt', 700)) return;
+    const id = sharedId(share);
+    const h = id === null ? null : await handById(id).catch((err) => { console.error('shared hand error', err.message); return undefined; });
+    if (h === undefined) return fail('Replays are not available right now.');
+    socket.emit('sharedHand', h ? sharedView(h) : null);
+  });
+  // The link for the hand that just ended at this table: for the players seated in it, guests too.
+  socket.on('shareLast', async () => {
+    const room = rooms.get(socket.data.room);
+    if (!room || !room.lastHand || throttle('shareLastAt', 700)) return;
+    if (!room.lastHand.tokens.includes(socket.data.token)) return fail('Only the players of a hand can share it.');
+    const id = await room.lastHand.id;
+    if (id == null) return fail('This hand was not saved, so it cannot be shared.');
+    socket.emit('shareLast', { share: shareToken(id), handNo: room.lastHand.handNo });
   });
   // The signed-in player's coach note (written on the owner's laptop, test/coach_facts.js + coach_upload.js): one
   // row read from Supabase on request, nothing worked out here.

@@ -82,7 +82,10 @@
   const socket = io({ transports: ['websocket', 'polling'] });
 
   // ------------------------------------------------------------ connection
-  socket.on('connect', () => socket.emit('hello', { token: store.get('g56token', ''), login: store.get('g56login', ''), avatar: store.get('g56avatar', '') }));
+  socket.on('connect', () => {
+    socket.emit('hello', { token: store.get('g56token', ''), login: store.get('g56login', ''), avatar: store.get('g56avatar', '') });
+    if (sharedLink() && !rpShared) socket.emit('sharedHand', { share: sharedLink() });   // opened from a shared hand's link
+  });
   socket.on('token', (t) => {
     store.set('g56token', t);
     const code = new URLSearchParams(location.search).get('room');
@@ -157,7 +160,7 @@
         <p class="acct-links"><button type="button" class="btn small" data-av="pick">${T('Change picture')}</button> <button type="button" class="btn small" data-prof="${a.id}">${T('My profile')}</button></p>
         <div class="acct-stats">${tile(ratingText(a), T('Rating'))}${tile(a.hands, T('Hands'), T('won {0}', a.hands_won))}${tile(a.bids, T('Bids'), T('made {0}', a.bids_made))}${tile(a.matches, T('Matches'), T('won {0}', a.matches_won))}</div>
         <details class="rules"><summary>${T('How the rating works')}</summary><ul>${RATING_HOW.map((x) => `<li>${T(x)}</li>`).join('')}</ul></details>
-        <div class="acct-actions"><button type="button" class="btn primary" id="replayBtn">${T('Replay my last 5 hands')}</button><button type="button" class="btn" id="coachBtn">${T('What went wrong')}</button><button type="button" class="btn ghost" id="signOutBtn">${T('Sign out')}</button></div>`;
+        <div class="acct-actions"><button type="button" class="btn primary" id="replayBtn">${T('Replay my hands')}</button><button type="button" class="btn" id="coachBtn">${T('What went wrong')}</button><button type="button" class="btn ghost" id="signOutBtn">${T('Sign out')}</button></div>`;
       $('replayBtn').onclick = () => socket.emit('myHands');
       $('coachBtn').onclick = () => socket.emit('coachNote');
       $('signOutBtn').onclick = () => { socket.emit('logout'); store.set('g56login', ''); leaveAccount(); };
@@ -557,9 +560,25 @@
     openModal(`<h2>${T('What went wrong')}</h2>${body}<div class="row"><button class="btn" data-close>${T('Close')}</button></div>`, true);
   }
 
-  // Replays: the signed-in player's last 5 logged hands, stepped through from the deal, call by call, card by card.
-  let replays = [];
-  socket.on('myHands', (rows) => { replays = rows; showReplayList(); });
+  // Replays: the signed-in player's logged hands of the past week, stepped through from the deal, call by call,
+  // card by card; and one shared hand, opened from its link (?hand=...) by anyone.
+  let replays = [], rpTimer = null, rpShared = false, rpCallsOpen = false;
+  const rpStop = () => { clearInterval(rpTimer); rpTimer = null; };
+  socket.on('myHands', (rows) => { replays = rows; rpShared = false; showReplayList(); });
+  const sharedLink = () => new URLSearchParams(location.search).get('hand');
+  socket.on('sharedHand', (h) => {
+    if (!h) { history.replaceState(null, '', location.pathname); return toast(T('This hand link does not work any more.'), 5000); }
+    rpShared = true; showReplay(h, 0);
+  });
+  // hand a link over: the phone's share sheet where there is one, else the clipboard
+  async function shareHand(token, title) {
+    const url = `${location.origin}/?hand=${token}`;
+    try { if (navigator.share && matchMedia('(hover: none)').matches) return await navigator.share({ title, url }); } catch (err) { if (err && err.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); toast(T('Hand link copied. Anyone with it can replay this hand.'), 4000); } catch (err) { toast(url, 8000); }
+  }
+  const rpTitle = (h) => { const c = h.contract; return c ? `56 · ${rpName(h, c.seat)} ${bidText(c.value, c.suit, c.hasJack)} · ${rpOutcome(h)}` : '56'; };
+  socket.on('shareLast', (x) => shareHand(x.share, T('Hand {0}', x.handNo)));
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-sharelast]')) socket.emit('shareLast'); });
   const cardOf = (id) => ({ id, rank: id.slice(0, -2), suit: id.slice(-2, -1) });   // ids are rank + suit + copy
   const rpName = (h, i) => { const s = h.seats[i]; return s.kind === 'bot' ? Lang.botName(s.name) : s.name; };
   function rpOutcome(h) {
@@ -574,40 +593,58 @@
       const bid = c ? `${esc(rpName(h, c.seat))} ${colourSuits(bidText(c.value, c.suit, c.hasJack))}${c.mult > 1 ? ` ×${c.mult}` : ''} · ${rpOutcome(h)}` : '';
       return `<button class="btn replay-item" data-rp="${k}"><b>${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${T('Hand {0}', h.handNo)}</b><span class="sub">${bid}</span></button>`;
     }).join('');
-    openModal(`<h2>${T('My last hands')}</h2>
+    openModal(`<h2>${T('My hands this week')}</h2>
       ${list ? `<div class="replay-list">${list}</div>` : `<p>${T('No hands yet. Hands you play while signed in show up here.')}</p>`}
       <div class="row"><button class="btn" data-close>${T('Close')}</button></div>`, true);
     $('modalBody').querySelectorAll('[data-rp]').forEach((b) => (b.onclick = () => showReplay(replays[Number(b.dataset.rp)], 0)));
   }
   // step 0 = the deal; then one step per call; then one per card played
-  function showReplay(h, step) {
+  function showReplay(h, step, playing = false) {
     const A = h.auction.length, last = A + h.played.length;
     step = Math.max(0, Math.min(step, last));
+    if (!playing || step === last) rpStop();
     const plays = h.played.slice(0, Math.max(0, step - A));
     const gone = new Set(plays.map((p) => p.card.id));
     const who = (i) => `<span class="who t${i % 2}">${esc(rpName(h, i))}</span>`;
+    const c = h.contract, calls = h.auction.slice(0, Math.min(step, A));
+    // the whole auction so far stays in view, the newest call marked
+    const callList = calls.length ? `<ol class="rp-calls">${calls.map((a, k) => `<li${k === calls.length - 1 && step <= A ? ' class="now"' : ''}>${who(a.seat)} ${colourSuits(actionNamed(a))}</li>`).join('')}</ol>` : '';
+    // once the cards are being played the calls fold away under one line, a tap brings them back
+    const auction = plays.length && callList ? `<details class="rp-auction"${rpCallsOpen ? ' open' : ''}><summary>${T('The bidding ({0} calls)', A)}</summary>${callList}</details>` : callList;
     let now;
-    if (!plays.length) {        // the deal and the auction: the calls so far, newest last
-      const calls = h.auction.slice(0, step);
-      now = `<p class="sub">${T('{0} deals.', who(h.dealer))}</p>${calls.length ? `<p class="rp-calls">${calls.slice(-8).map((a) => `${who(a.seat)} ${colourSuits(actionNamed(a))}`).join(' · ')}</p>` : ''}`;
-    } else {                    // play: the trick in progress (or just completed)
+    if (!plays.length) now = `<p class="sub">${T('{0} deals.', who(h.dealer))}${calls.length ? '' : ` ${T('All hands are shown.')}`}</p>`;
+    else {                      // play: the trick in progress (or just completed), and the points so far
       const t = plays[plays.length - 1].trick;
       now = `<p class="sub">${T('Trick {0}', t + 1)}</p><div class="mini-trick">${plays.filter((p) => p.trick === t).map((p) => `
         <figure>${cardHTML(p.card)}<figcaption>${who(p.seat)}</figcaption></figure>`).join('')}</div>`;
     }
-    const c = h.contract;
-    if (step === last && c) now += `<p><b>${esc(rpName(h, c.seat))} ${colourSuits(bidText(c.value, c.suit, c.hasJack))}: ${rpOutcome(h)}</b></p>`;
+    if (step === last && c) now += `<p class="rp-end"><b>${esc(rpName(h, c.seat))} ${colourSuits(bidText(c.value, c.suit, c.hasJack))}${c.mult > 1 ? ` ×${c.mult}` : ''}: ${rpOutcome(h)}</b></p>`;
     if (step === last && c && h.review) now += `<div class="review">${reviewHTML(h.review, c, T(c.team ? 'Team B' : 'Team A'))}</div>`;
-    openModal(`<h2>${T('Hand {0}', h.handNo)}</h2>${now}
+    const d = new Date(h.at), head = c && step >= A ? `${who(c.seat)} ${colourSuits(bidText(c.value, c.suit, c.hasJack))}${c.mult > 1 ? ` ×${c.mult}` : ''}` : T('Bidding');
+    openModal(`<div class="rp">
+      <div class="rp-head"><h2>${T('Hand {0}', h.handNo)}</h2><span class="sub">${isNaN(d) ? '' : d.toLocaleDateString()} · ${T(h.players === 8 ? '8 players' : '6 players')}</span><span class="rp-contract">${head}</span></div>
+      ${auction}${now}
       <div class="deal-list replay">${h.dealt.map((cards, i) => `
         <div class="deal-row t${i % 2} ${c && step >= A && i === c.seat ? 'bidder' : ''}">
-          <div class="who t${i % 2}">${esc(rpName(h, i))}${i === h.me ? ` ${T('(you)')}` : ''}</div>
+          <div class="who t${i % 2}">${esc(rpName(h, i))}${i === h.me ? ` ${T('(you)')}` : ''}${i === h.dealer ? ` <i class="rp-tag">${T('deals')}</i>` : ''}</div>
           <div class="deal-cards">${cards.filter((id) => !gone.has(id)).map((id) => cardHTML(cardOf(id))).join('')}</div>
         </div>`).join('')}</div>
-      <div class="row replay-ctl">${[[0, '⏮'], [step - 1, '◀'], [step + 1, '▶'], [last, '⏭']].map(([n, l]) => `<button class="btn" data-step="${n}">${l}</button>`).join('')}<span>${step} / ${last}</span></div>
-      <div class="row"><button class="btn" id="rpBack">${T('My last hands')}</button><button class="btn primary" data-close>${T('Close')}</button></div>`, true);
+      <div class="row replay-ctl"><button class="btn" data-step="0" aria-label="${T('Start')}">⏮</button><button class="btn" data-step="${step - 1}" aria-label="${T('Back')}">◀</button>
+        <button class="btn primary" id="rpPlay">${rpTimer ? `❚❚ ${T('Pause')}` : `▶ ${T('Play')}`}</button>
+        <button class="btn" data-step="${step + 1}" aria-label="${T('Next')}">▶</button><button class="btn" data-step="${last}" aria-label="${T('End')}">⏭</button><span>${step} / ${last}</span></div>
+      <div class="row">${h.share ? `<button class="btn" id="rpShare">${T('Share this hand')}</button>` : ''}${rpShared ? '' : `<button class="btn" id="rpBack">${T('My hands this week')}</button>`}<button class="btn" id="rpClose">${T(rpShared ? 'Go to the tables' : 'Close')}</button></div></div>`, false, 'replay');
+    const det = $('modalBody').querySelector('.rp-auction');
+    if (det) det.ontoggle = () => { rpCallsOpen = det.open; };
     $('modalBody').querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => showReplay(h, Number(b.dataset.step))));
-    $('rpBack').onclick = showReplayList;
+    $('rpPlay').onclick = () => {
+      if (rpTimer) return showReplay(h, step);            // pause where it stands
+      let k = step >= last ? -1 : step;                    // at the end: run it again from the deal
+      const tick = () => { if ($('modal').dataset.kind !== 'replay' || $('modal').classList.contains('hidden')) return rpStop(); showReplay(h, ++k, true); };
+      rpTimer = setInterval(tick, 1100); tick();
+    };
+    if ($('rpBack')) $('rpBack').onclick = () => { rpStop(); showReplayList(); };
+    if ($('rpShare')) $('rpShare').onclick = () => shareHand(h.share, rpTitle(h));
+    $('rpClose').onclick = () => { rpStop(); closeModal(); if (rpShared) { rpShared = false; history.replaceState(null, '', location.pathname); } };
   }
   const myName = () => {
     if (account) return account.name;
@@ -2215,6 +2252,7 @@
       <div class="row">
         ${over && room.isHost ? `<button class="btn primary" data-start>${T('Start a new match')}</button>` : ''}
         <button class="btn" data-hands>${T('Show the initial hands')}</button>
+        ${room.mySeat !== null ? `<button class="btn" data-sharelast>${T('Share this hand')}</button>` : ''}
         ${!over && room.isHost ? `<button class="btn primary" data-next>${T('Next hand')}</button>` : ''}
         <button class="btn" data-close>${T('Close')}</button>
       </div>`, true, 'phase');

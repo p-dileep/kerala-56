@@ -80,6 +80,26 @@ So as a fixed rule it would lose 2 points a time; used when a team mate probably
 (`inferFacts` / `dealUnseen`) and a search over sampled layouts are for.
 In these positions the lead gave away 2.69 points on average when a bot led (117) and 1.67 when a human led (33).
 
+### 3a measured (2026-12-23): the low card under our Jack
+
+Log, 6-player suit contracts, tricks a side-suit Jack won:
+- the inference holds: a team mate who followed with a pointless card (K/Q) was out of the suit afterwards in
+  50% of 4,007 cases, against 37% of 9,456 when the card carried points;
+- 2,938 positions where the Jack's holder then led and still held the suit. The newest 120 solved with all cards
+  known (points for the leader's side, repeating the suit against the best other lead):
+
+| | Positions | Mean |
+|---|---|---|
+| Team mate really out, holds a trump | 48 | -0.71 |
+| Team mate really out, no trump | 10 | -4.90 |
+| Team mate still has the suit | 62 | -5.26 |
+| All | 120 | -3.41 |
+
+Repeating the suit was one of the best leads in 61 of 120, and strictly best in 17. So the read is sound but the
+follow-up lead is right less often than it feels; it needs the rest of the position (who can overcut, what
+else there is to lead). Leads here gave away 2.06 points when a bot led (97), 1.78 when a human led (23).
+Not split yet by bidding side / defending side, which may matter. Same caveat as 3c: the solver sees all cards.
+
 Proposed way of working, replacing "one rule per tactic":
 1. A tactics exam: for each tactic, the logged positions where it applies, solved; a bot's score is the points
    its choices give away there. Run on every bot change. (3c above is the first paper.)

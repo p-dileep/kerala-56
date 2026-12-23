@@ -502,6 +502,8 @@ function autoAct(room, seat) {
     // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)
     if (room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat))) {
       P.ntCount = Bot.NT_COUNT_WITH_HUMAN;
+      // a human team mate's new suit called without the Jack is a question, not a contract (probeBack, 2026-12-23)
+      P.probeBack = room.seats.map((x, i) => (i !== seat && x.kind === 'human' && E.team(i) === E.team(seat) ? i : -1)).filter((i) => i >= 0);
       if (Bot.LEVEL_SEARCH_BOTS.has(name) && s.kind === 'bot') { P.levelSearch = 1; P.plus2Len = 1; P.askAnswer = 1; P.oppJackShow = 1; }
     }
     const d = netCard ? { kind: 'play', cardId: netCard } : Bot.decide(view, P);

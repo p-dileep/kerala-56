@@ -113,6 +113,14 @@ const DEFAULT_PARAMS = {
   // without its Jack, asking "Jack or cut?": hold that Jack -> bid the suit (shows it); void -> NS in it; neither and I
   // am the prober's last team mate to speak -> back to the team's best suit (estimate within askSlack), else NT (0 = off)
   askAnswer: 0, askSlack: 2,
+  // probeBack: a partner who holds the bid in a suit X called without the Jack, when the team already had another
+  // suit in the auction, is asking who can cut X (a human convention; see 2026-12-23_bot-conventions-and-ratings.md).
+  // Answer: NS with no card of X; a team mate who called the team's suit, and the last team mate to speak, go back
+  // to that suit at the minimum unless the hand supports X (its Jack, or 3 cards with the 9) or rates the team's suit
+  // less than probeGap above X; capped by backMaxValue. 0 = off, 1 = for any partner, or a list of the seats whose
+  // calls are read this way. Bots do not ask like this themselves, so among bots alone 1 loses a little (3000 duplicate
+  // deals: -0.010 +/- 0.003 chips a hand); server.js gives a bot the seats of its human team mates.
+  probeBack: 0, probeGap: 0,
   // show the opponents' Jack (user, 2026-12-10): where I would pass, my team opened, a team mate has shown Jacks in
   // 2+ suits or bid NT, and I hold the other Jack of a suit an opponent showed a Jack in: bid that suit at the
   // minimum (up to oppJackMax) so the team knows that suit is stopped for NT (0 = off)
@@ -413,6 +421,36 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
     // on a second suit to ask for information. If everyone passes they play the weak suit, so answer
     // once: go back to the first suit when we can support it, otherwise call no-trump when strong.
     const hb = b.high.seat;
+    // probeBack (see DEFAULT_PARAMS): the high bidder called a new suit X WITHOUT the Jack while our team already had
+    // another suit in the auction. That is a question ("who can cut X?"), not a wish to play X. It is answered here,
+    // ahead of the older go-back rule below, so that a hand with none of X says so.
+    if ((Array.isArray(P.probeBack) ? P.probeBack.includes(hb) : P.probeBack) && legal.minBid && partnerSuit !== 'NT' && !b.high.ns && !b.high.hasJack && b.high.value < P.backMaxValue) {
+      const X = partnerSuit;
+      const at = b.actions.findLastIndex((a) => a.seat === hb && a.type === 'bid' && a.suit === X);
+      const mine = (a) => E.team(a.seat) === E.team(seat);
+      const teamSuits = at < 0 ? [] : [...new Set(b.actions.filter((a, i) => i < at && mine(a) && (a.type === 'bid' || a.type === 'plus') && a.suit && a.suit !== 'NT' && a.suit !== X).map((a) => a.suit))];
+      const firstInX = at >= 0 && !b.actions.some((a, i) => i < at && mine(a) && (a.type === 'bid' || a.type === 'plus') && a.suit === X);
+      const unanswered = at >= 0 && !b.actions.some((a, i) => i > at && mine(a) && a.type !== 'pass');
+      if (teamSuits.length && firstInX && unanswered) {
+        const inX = hand.filter((c) => c.suit === X);
+        // none of X: say so, whoever I am in the order
+        const cut = legal.ns.find((o) => o.suit === X);
+        if (!inX.length && cut) return { type: 'ns', value: cut.value };
+        // the last team mate to speak before the bid returns to the asker must not leave X as trump, unless this
+        // hand really supports X (its Jack, or three cards with the 9): go back to the team's suit
+        let lastMate = true;
+        for (let q = E.nextSeat(seat, N); q !== hb; q = E.nextSeat(q, N)) if (E.team(q) === E.team(seat)) lastMate = false;
+        const supportsX = inX.some((c) => c.rank === 'J') || (inX.length >= 3 && inX.some((c) => c.rank === '9'));
+        // ... and so does a team mate who called that suit themself, whatever their place in the order (the last
+        // one to speak may hold none of it)
+        const mySuits = teamSuits.filter((y) => b.actions.some((a, i) => i < at && a.seat === seat && (a.type === 'bid' || a.type === 'plus') && a.suit === y));
+        if (!supportsX) {
+          const Y = (lastMate ? teamSuits : mySuits).filter((y) => legal.suits.includes(y)).sort((x, y) => teamAware(y) - teamAware(x))[0];
+          // only when, from this seat, the team's suit rates at least probeGap above X with what the auction showed
+          if (Y && teamAware(Y) >= teamAware(X) + P.probeGap) return { type: 'bid', value: legal.minBid, suit: Y };
+        }
+      }
+    }
     const own = b.actions.filter((a) => a.seat === hb && (a.type === 'bid' || a.type === 'plus') && a.suit !== 'NT');
     const firstSuit = own.length ? own[0].suit : null;
     const probeIdx = own.length ? b.actions.indexOf(own[own.length - 1]) : -1;

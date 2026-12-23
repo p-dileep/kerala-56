@@ -1,0 +1,76 @@
+# Bot conventions asked for by a player, and bot ratings from the log (2026-12-23)
+
+Asked for by the collaborator, who plays with the bots daily: they do not read some table conventions he uses,
+and he wants them improved from the logged hands and rated. Hand log read on 2026-12-23: 3,481 settled hands.
+
+## 1. The probe ("who can cut this suit?")  -> `probeBack` (built, off by default)
+
+His convention: after the team has a suit in the auction, he names another suit in which he holds no Jack, to
+learn whether a team mate holds none of it (and could cut it under the team's trump). A team mate with none
+should say NS; otherwise someone should take the bid back to the team's suit so he is not left to play the
+asked suit.
+
+In the log: a human named a new suit without the Jack while the own team held the bid 119 times. In 24 of them
+every team mate passed and the human had to play that suit (14 made, 10 failed).
+
+`probeBack` in `chooseBid` (src/bot.js), answered ahead of the older go-back rule:
+- a bot with no card of the asked suit says NS, whatever its place in the order;
+- the team mate who called the team's suit, and the last team mate to speak, bid the team's suit at the minimum
+  unless the hand supports the asked suit (its Jack, or three cards with the 9) or rates it higher
+  (`probeGap` 0); capped by `backMaxValue`.
+- 0 = off (default). `server.js` gives a bot the seats of its HUMAN team mates, so it reads only their calls this
+  way. Bots do not ask like this themselves.
+
+Numbers:
+- Replay of the 149 logged bot decisions after such a call: 50 change (15 NS, 35 back to the team's suit); a bot
+  now answers in 22 of the 24 hands where the human was left in the asked suit.
+- Was the team's suit really better? The real deals played out by the bots in both suits (30 hands): team's
+  suit took more points in 16, the asked suit in 13, level in 1; means 32.3 vs 33.5. So this is NOT a points
+  gain on average: its value is that the human gets the bid back, with the information, and decides.
+- All-bot play with the rule on for every partner (`probeBack: 1`): 3000 duplicate deals -0.010 +/- 0.003 chips
+  a hand, 150 matches -0.24 tables a match. Hence human askers only. With the default (off) 2000 duplicate deals:
+  0.000 +/- 0.000. `npm test` files pass (`test/probe.js` added); the known replay-timing failure in
+  test/socket.js is unchanged.
+
+Note: a call "without the Jack" is not chosen by the player, the engine marks it from the hand.
+
+## 2. The blocking jump (28 -> 35 to deny the opponents cheap calls)  -> not built
+
+In the log humans jumped 4+ over the minimum (below 40) 78 times; bots never did (0). 32 of the 78 became the
+contract; the jumper's team took the chips in 49. Two things to build and measure next: bots not reading a
+team mate's blocking jump as strength, and bots using it themselves when the opponents are trading
+information. Needs a definition of "the opponents are trading information" from the auction; not attempted.
+
+## 3. Card-play rules he follows  -> not built, to be measured one at a time
+
+a. Under our Jack's trick a team mate who throws a low, pointless card has probably run out of point cards
+   or of the suit: the Jack's holder should lead the suit again so that team mate can cut.
+b. Count the trumps played, place the rest, and do not spend two high trumps of one team on one trick.
+c. A lead toward an opponent's shown Jack, chosen by where that opponent sits (wording to be confirmed with him).
+`track()` already places shown cards and voids; each rule needs: how often the situation occurs in the log,
+what the solver (`src/review.js`) says the bots lost there, a knob, and a duplicate A/B.
+
+## 4. Bot ratings from the log
+
+Every seat rated the same way (the plain 2026-11-20 Elo, all from 1000, bots included), over the logged hands:
+
+| Bot | Rating | Hands | Hands won | Bids | Bids made |
+|---|---|---|---|---|---|
+| Jalaja | 1165 | 1265 | 55% | 161 | 79% |
+| Buffett | 1096 | 881 | 52% | 150 | 75% |
+| Ammini | 1084 | 2002 | 49% | 169 | 72% |
+| Keaton | 998 | 1212 | 50% | 141 | 75% |
+| Chinnu | 991 | 1888 | 48% | 286 | 70% |
+| Navratilova | 982 | 676 | 49% | 101 | 71% |
+| Kuttan | 960 | 1807 | 52% | 391 | 67% |
+| Pappan | 938 | 1854 | 51% | 213 | 74% |
+| Kunjamma | 929 | 1615 | 45% | 142 | 75% |
+| Unni | 922 | 1316 | 47% | 201 | 71% |
+| Eisenhower | 875 | 816 | 48% | 120 | 69% |
+| Chamberlain | 872 | 601 | 45% | 41 | 85% |
+
+Humans with 30+ hands on the same scale: 1144, 1040, 974, 938, 932.
+Caveats: a bot's rating here also reflects which humans it happened to sit with and against, and bots renamed
+on 2026-11-20 carry only the hands under the current name. A clean strength rating needs an all-bot
+round-robin on identical deals (not run yet). Showing bot ratings on the site, or using them in the players'
+rating instead of the flat 1000, is the owner's decision.

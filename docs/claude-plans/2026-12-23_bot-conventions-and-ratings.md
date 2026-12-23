@@ -224,3 +224,14 @@ What was tried, on the survey positions (solver verdict, paired against the live
 
 Open: the cutting decision itself is not improved by any of this; and on the NT paper rules alone gave away slightly
 less than rules + play-out (0.59 against 0.75 points per position, difference 0.15 +/- 0.15).
+
+## Long match, 2026-12-23 evening
+
+- Tracking play-out against the plain play-out, duplicate self-play, 1,810 deals in five runs: +0.033 +/- 0.016 chips
+  per hand.
+- NT question (does the play-out hurt in no-trump?): the 88 logged six-player NT deals with their real auctions, cards
+  played by bots, 3,960 hands in all. Bidding side with the tracking play-out against rules only: contracts made 71.2%
+  against 68.2%, +0.32 +/- 0.27 chips per NT hand, points level (-0.5 +/- 1.1). Tracking against plain play-out on
+  the bidding side: level (+0.03 +/- 0.14 chips). Defence with the play-out against defence with rules only: the
+  bidding side takes 1.7 +/- 0.9 points fewer. The spread is between deals (it helps in some, costs in others) and
+  more repeats of the same 88 deals do not narrow it. No sign that the play-out hurts in NT: left on.

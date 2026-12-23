@@ -200,3 +200,27 @@ points given away per card. Share of the points lost: leads 64% (wrong side suit
 when trump was right 428 in 54; trump when a side suit was right 140 in 20), no cards of the led suit but trumps in
 hand 21% (did not cut when it should 279 in 45; cut when a discard was right 155 in 42), following suit 11%, plain
 discards 4%. The solver sees every hand, so lead "mistakes" are overstated: many are guesses no player could make.
+
+## Not cutting, and the stranded Jack in 56 NT (hand #3610), 2026-12-23
+
+Two asks from the user: fix "did not cut when it should" (45 cases, 279 points in the survey), and hand #3610, where
+Buffett cashed J-heart, J-club, J-diamond in his team's 56 NT and never reached his partner's shown J-heart (the user's
+line: low heart to that Jack first, heart back). With all cards known the 56 was still there after the first two
+Jacks; the J-diamond at trick 4 lost it.
+
+What was tried, on the survey positions (solver verdict, paired against the live bot) and in duplicate self-play:
+- A rule for the unblock (low card first into a partner's shown master) was already tested on 2026-12-05 and lost
+  (-0.30 chips per NT hand in self-play, see `2026-12-05_second-jack-show.md`): not repeated.
+- The entry planner `ntPlanLead` does not find the play in #3610 (leads a Jack at tricks 2, 3 and 4).
+- No simple signal separates "cut" from "throw" when a partner holds the trick with a plain card (unseen cards of the
+  led suit, opponents still to play: no pattern in 78 positions). Rules alone and rules + play-out give away the same
+  there (0.94 and 0.97 points per position, 451 positions).
+- `playSearchTrack` (new knob, src/bot.js, 0 = off): the players inside a play-out use the bot's full rules with card
+  tracking, where before they used plain rules without it. All 2,397 survey positions: saves 0.074 +/- 0.034 points
+  per position against the live bot (leads +0.40 +/- 0.24; following, cutting and discards level). NT paper (433
+  positions from the 73 logged NT hands): +0.03 +/- 0.09, level. Duplicate self-play, 1,140 deals: +0.024 +/- 0.021
+  chips per hand. #3610: K-heart at trick 2 in 6 of 8 runs, at trick 3 in 8 of 8, still J-diamond at trick 4.
+  Time per card: typical 24 ms, slowest 135 ms (before: 7 ms and 47 ms). On for the live bots (src/server.js).
+
+Open: the cutting decision itself is not improved by any of this; and on the NT paper rules alone gave away slightly
+less than rules + play-out (0.59 against 0.75 points per position, difference 0.15 +/- 0.15).

@@ -130,7 +130,7 @@ const DEFAULT_PARAMS = {
   // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
-  playSearch: 0, playSearchDeals: 40, playSearchMargin: 0.2, sigLowVoid: 0.3,
+  playSearch: 0, playSearchTrack: 0, playSearchDeals: 40, playSearchMargin: 0.2, sigLowVoid: 0.3,
   // show the opponents' Jack (user, 2026-12-10): where I would pass, my team opened, a team mate has shown Jacks in
   // 2+ suits or bid NT, and I hold the other Jack of a suit an opponent showed a Jack in: bid that suit at the
   // minimum (up to oppJackMax) so the team knows that suit is stopped for NT (0 = off)
@@ -1131,7 +1131,8 @@ function searchPlay(view, P, ruleCard, rng = Math.random) {
   const legal = view.hand.filter((c) => view.legal.cards.includes(c.id));
   const kinds = [...new Map(legal.map((c) => [c.rank + c.suit, c])).values()];
   if (kinds.length < 2) return null;
-  const playP = { ...DEFAULT_PARAMS, useTracking: 0, playSearch: 0 };
+  // the players inside a play-out: plain rules, or (playSearchTrack) rules that follow the cards like the live bot
+  const playP = P.playSearchTrack ? { ...P, playSearch: 0, ntPlanDeals: 0 } : { ...DEFAULT_PARAMS, useTracking: 0, playSearch: 0 };
   const sum = new Map(kinds.map((c) => [c.rank + c.suit, 0]));
   let n = 0;
   for (let d = 0; d < P.playSearchDeals; d++) {

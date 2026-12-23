@@ -191,3 +191,12 @@ opponent trumps can beat (never a Jack unless `cutRiskJack`). Paper, points give
 3 / 0 -> 0.61, 3 / 1 -> 0.65. Duplicate self-play, 8000 deals: 3 / 0 -> 0.000 +/- 0.002 chips per hand, 3 / 1 ->
 0.001 +/- 0.003 (level: bots rarely cut over each other). `src/server.js` sets 3 / 0 for the live bots. The neural
 bots (card play through `src/netplay.js`) do not use this rule.
+
+## Survey of card mistakes (2026-12-23)
+
+3,040 random bot turns from logged hands after #2600 (tricks 2 to 7, trump contracts, six players), played by today's
+live bot (rules + play-out + cutRisk) and judged by the solver with all cards known. Wrong card in 524 (17%), 0.83
+points given away per card. Share of the points lost: leads 64% (wrong side suit 935 points in 109 cases; side suit
+when trump was right 428 in 54; trump when a side suit was right 140 in 20), no cards of the led suit but trumps in
+hand 21% (did not cut when it should 279 in 45; cut when a discard was right 155 in 42), following suit 11%, plain
+discards 4%. The solver sees every hand, so lead "mistakes" are overstated: many are guesses no player could make.

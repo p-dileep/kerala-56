@@ -43,12 +43,29 @@ const PLAY_SEARCH = ['0', '1', '2'].includes(process.env.PLAY_SEARCH) ? Number(p
 const PICK_ONLY = NetPlay.NAMES;
 const pickRandom = (a) => a[crypto.randomInt(a.length)];
 
+// Where each bot's rating starts: its record in the hands logged up to 2026-12-23, rated by the players' rule
+// (docs/claude-plans/2026-12-23_bot-ratings.md). Used once, when a bot has no record yet; after that it moves hand by hand.
+const BOT_START = {
+  Kuttan: { rating: 1074, hands: 1807, hands_won: 944, bids: 391, bids_made: 262 },
+  Ammini: { rating: 1146, hands: 2002, hands_won: 982, bids: 169, bids_made: 122 },
+  Pappan: { rating: 981, hands: 1854, hands_won: 944, bids: 213, bids_made: 158 },
+  Chinnu: { rating: 1071, hands: 1888, hands_won: 900, bids: 286, bids_made: 201 },
+  Unni: { rating: 1004, hands: 1316, hands_won: 625, bids: 201, bids_made: 143 },
+  Kunjamma: { rating: 1017, hands: 1615, hands_won: 726, bids: 142, bids_made: 106 },
+  Navratilova: { rating: 1018, hands: 711, hands_won: 351, bids: 106, bids_made: 77 },
+  Buffett: { rating: 1182, hands: 889, hands_won: 460, bids: 150, bids_made: 112 },
+  Chamberlain: { rating: 924, hands: 601, hands_won: 269, bids: 41, bids_made: 35 },
+  Eisenhower: { rating: 945, hands: 819, hands_won: 395, bids: 120, bids_made: 83 },
+  Jalaja: { rating: 1314, hands: 1265, hands_won: 695, bids: 161, bids_made: 127 },
+  Keaton: { rating: 1037, hands: 1237, hands_won: 618, bids: 142, bids_made: 107 }
+};
+
 // Player accounts (name + PIN) that keep a record per player. Supabase table `players` when Supabase is set,
 // else a local file; PLAYERS_FILE=<file> chooses the file, PLAYERS_FILE=off keeps them in memory (the socket test).
 const accounts = makeAccounts({
   url: SUPABASE_URL && SUPABASE_KEY ? SUPABASE_URL : '', key: SUPABASE_KEY, secret: process.env.LOGIN_SECRET || '',
   file: process.env.PLAYERS_FILE === 'off' ? '' : process.env.PLAYERS_FILE || path.join(__dirname, '..', 'data', 'local_players.json'),
-  reserved: [...BOT_NAMES, ...PICK_ONLY]
+  reserved: [...BOT_NAMES, ...PICK_ONLY], bots: BOT_START
 });
 
 const app = express();
@@ -185,8 +202,9 @@ function publicSeats(room) {
     picked: s.kind === 'bot' && !!s.picked,
     verified: s.kind === 'human' && !!s.pid,     // a registered player (name held by the account)
     pid: s.kind === 'human' ? s.pid || null : null,   // their account id, for the profile card
-    rating: s.kind === 'human' && s.pid && accounts.get(s.pid) ? Math.round(accounts.get(s.pid).rating) : null,   // registered players only
-    provisional: !!(s.kind === 'human' && s.pid && accounts.get(s.pid) && accounts.get(s.pid).hands < NEW_HANDS),
+    botId: s.kind === 'bot' ? accounts.botId(s.name) : null,   // a named bot's own record, for its card
+    rating: ((a) => (a ? Math.round(a.rating) : null))(accounts.get(s.kind === 'human' ? s.pid : accounts.botId(s.name))),   // registered players and named bots
+    provisional: ((a) => !!a && a.hands < NEW_HANDS)(accounts.get(s.kind === 'human' ? s.pid : accounts.botId(s.name))),
     avatar: s.kind === 'human' ? (s.pid && (accounts.get(s.pid) || {}).avatar) || s.avatar || '' : '',   // their picture (public/avatars.js), '' = the default
     kunukku: !!room.kunukku[i]
   }));
@@ -419,7 +437,7 @@ function broadcast(room) {
     room.lastHand = { handNo: g.handNo, id: logged.id, tokens: room.seats.map((x) => (x.kind === 'human' ? x.token : null)).filter(Boolean) };   // for 'shareLast'
     queueReview(room, logged);
     // records of the registered players at the table; their lobby card updates at once
-    const ids = accounts.recordHand(room.seats.map((s) => ({ pid: s.kind === 'human' ? s.pid || null : null, human: s.kind === 'human' })), g.result, g.phase === 'matchover' ? g.winner : null,
+    const ids = accounts.recordHand(room.seats.map((s) => ({ pid: s.kind === 'human' ? s.pid || null : s.kind === 'bot' ? accounts.botId(s.name) : null, human: s.kind === 'human' })), g.result, g.phase === 'matchover' ? g.winner : null,
       g.played && g.played.length ? g.played[0].seat : E.nextSeat(g.dealer, room.seats.length));   // who plays the first card
     for (const sid of io.sockets.adapter.rooms.get(room.code) || []) {
       const sock = io.sockets.sockets.get(sid);
@@ -735,7 +753,7 @@ io.on('connection', (socket) => {
     if (throttle('profAt', 250)) return;
     const p = accounts.profile(Number(id)), me = socket.data.pid;
     if (!p) return fail('No such player.');
-    const fo = follows.available() && !!me && me !== p.id, following = fo && follows.isFollowing(me, p.id);
+    const fo = follows.available() && !!me && me !== p.id && !p.bot, following = fo && follows.isFollowing(me, p.id);
     socket.emit('profile', { ...p, canFollow: fo, following, followsMe: fo && follows.isFollowing(p.id, me), presence: following ? presenceOf(p.id, me) : null });
   });
   socket.on('follow', async ({ id, on } = {}) => {

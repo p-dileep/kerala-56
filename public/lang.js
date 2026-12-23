@@ -444,8 +444,8 @@
     'won {0}': 'ജയം {0}',
     'made {0}': 'ജയിച്ചത് {0}',
     'How the rating works': 'റേറ്റിങ് കണക്കാക്കുന്ന വിധം',
-    'Every registered player starts at 1000. Guests and bots count as 1000 and have no rating of their own.':
-      'രജിസ്റ്റർ ചെയ്ത ഓരോരുത്തരും 1000-ൽ തുടങ്ങുന്നു. അതിഥികളെയും ബോട്ടുകളെയും 1000 ആയി കണക്കാക്കും; അവർക്ക് സ്വന്തം റേറ്റിങ് ഇല്ല.',
+    'Every registered player starts at 1000. Guests count as 1000 and have no rating of their own. Each named bot has a rating of its own, worked out the same way.':
+      'രജിസ്റ്റർ ചെയ്ത ഓരോരുത്തരും 1000-ൽ തുടങ്ങുന്നു. അതിഥികളെ 1000 ആയി കണക്കാക്കും; അവർക്ക് സ്വന്തം റേറ്റിങ് ഇല്ല. പേരുള്ള ഓരോ ബോട്ടിനും ഇതേ രീതിയിൽ കണക്കാക്കുന്ന സ്വന്തം റേറ്റിങ് ഉണ്ട്.',
     'It is an Elo rating for each player: after every finished hand, each registered player at the table gains if their team took the chips (the bid was made, or the defenders beat it) and loses if it paid them. A conceded hand is a loss for the team that conceded.':
       'ഓരോ കളിക്കാരനുമുള്ള എലോ (Elo) റേറ്റിങ് ആണിത്: ഓരോ കളി കഴിയുമ്പോഴും മേശയിലെ രജിസ്റ്റർ ചെയ്ത ഓരോരുത്തർക്കും, സ്വന്തം ടീം മേശ നേടിയാൽ (വിളി ജയിച്ചാൽ, അല്ലെങ്കിൽ എതിരാളികളുടെ വിളി വീഴ്ത്തിയാൽ) കൂടും, കൊടുത്താൽ കുറയും. വിട്ടുകൊടുത്ത കളി, വിട്ടുകൊടുത്ത ടീമിന് തോൽവിയാണ്.',
     'How much depends on the two teams: each team counts as the average rating of its players. Beating a stronger team gains more; losing to a weaker team costs more.':

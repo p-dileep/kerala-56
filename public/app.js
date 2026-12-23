@@ -130,7 +130,7 @@
   }
   // the account page's "How the rating works" (src/accounts.js handDelta: BASE 1000, step 24 then 12, weight 2 from 40)
   const RATING_HOW = [
-    'Every registered player starts at 1000. Guests and bots count as 1000 and have no rating of their own.',
+    'Every registered player starts at 1000. Guests count as 1000 and have no rating of their own. Each named bot has a rating of its own, worked out the same way.',
     'It is an Elo rating for each player: after every finished hand, each registered player at the table gains if their team took the chips (the bid was made, or the defenders beat it) and loses if it paid them. A conceded hand is a loss for the team that conceded.',
     'How much depends on the two teams: each team counts as the average rating of its players. Beating a stronger team gains more; losing to a weaker team costs more.',
     'Two equal teams: in your first 30 hands the winners gain 12 points and the losers lose 12; after that 6. Bids of 40 and up count double. Doubles and redoubles add nothing.',
@@ -189,7 +189,7 @@
     if (!board) { $('accountPage').innerHTML = `${head}<p class="hint">${T('Loading…')}</p>`; $('acctBack').onclick = leaveAccount; return; }
     const keep = (r) => !boardActive || r.active || (account && r.id === account.id);
     const pct = (r) => (r.hands ? Math.round(100 * r.hands_won / r.hands) : 0);
-    const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${avHtml(r)}${esc(r.name)}</button></td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td>${folCell(r.id)}</tr>`).join('');
+    const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${avHtml(r)}${esc(r.name)}</button>${r.bot ? ` <span class="botword">${T('Bot')}</span>` : ''}</td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td>${folCell(r.id, r.bot)}</tr>`).join('');
     const table = (list, prov) => `<table class="board"><thead><tr><th class="rk">${prov ? '' : '#'}</th><th class="nm">${T('Player')}</th><th class="rt">${T('Rating')}</th><th>${T('Hands')}</th><th>${T('Won')}</th>${followsOn && account ? '<th></th>' : ''}</tr></thead><tbody>${rows(list, prov)}</tbody></table>`;
     const ranked = board.ranked.filter(keep), fresh = board.fresh.filter(keep);
     const mine = account ? ranked.findIndex((r) => r.id === account.id) : -1;
@@ -243,7 +243,7 @@
   const whereText = (p) => (!p.online ? T('Offline') : p.where === 'lobby' ? T('In the lobby')
     : `${p.where === 'public' ? T('At the {0}-player table', p.players) : T('At a private table')}, ${T(!p.seated ? 'watching' : p.playing ? 'playing' : 'waiting to start')}`);
   const folBtn = (id, on) => `<button type="button" class="btn small${on ? '' : ' primary'}" data-fol="set" data-id="${id}" data-on="${on ? '' : '1'}">${T(on ? 'Unfollow' : 'Follow')}</button>`;
-  const folCell = (id) => (!followsOn || !account ? '' : `<td class="fc">${id === account.id ? '' : folBtn(id, iFollow(id))}</td>`);
+  const folCell = (id, bot) => (!followsOn || !account ? '' : `<td class="fc">${id === account.id || bot ? '' : folBtn(id, iFollow(id))}</td>`);
   const goBtns = (p) => (!p.online || !p.code ? '' : `${p.free && p.seated ? `<button type="button" class="btn small primary" data-fol="join" data-code="${esc(p.code)}">${T('Join')}</button>` : ''}<button type="button" class="btn small" data-fol="watch" data-code="${esc(p.code)}">${T('Watch')}</button>`);
   const folRow = (p, full) => `<div class="fol-row${p.online ? ' on' : ''}"><span class="dot" aria-hidden="true"></span>
       <span class="who"><b><button type="button" class="namebtn" data-prof="${p.id}">${avHtml(p)}${esc(p.name)}</button></b>${p.friend ? ` <em>${T('Friend')}</em>` : ''}${full ? ` <i>${p.rating}${p.provisional ? '?' : ''}</i>` : ''}<small>${whereText(p)}</small></span>
@@ -340,8 +340,8 @@
     const pr = p.presence;
     return `<div class="pf">
       <div class="pf-head">${mine ? `<button type="button" class="avwrap" data-av="pick" title="${T('Change picture')}">${avHtml(p, 'huge')}</button>` : avHtml(p, 'huge')}
-        <div><h3>${esc(p.name)}${mine ? ` <em>(${T('you')})</em>` : ''}</h3><p class="pf-title">${T(title[0])} · ${T(title[1])}</p>
-        ${p.since ? `<p class="pf-sub">${T('Playing since {0}', new Date(p.since).toLocaleDateString(document.documentElement.lang === 'ml' ? 'ml-IN' : 'en-GB', { month: 'long', year: 'numeric' }))}</p>` : ''}</div></div>
+        <div><h3>${esc(p.name)}${mine ? ` <em>(${T('you')})</em>` : ''}</h3><p class="pf-title">${p.bot ? `${T('Bot')} · ` : ''}${T(title[0])} · ${T(title[1])}</p>
+        ${p.since && !p.bot ? `<p class="pf-sub">${T('Playing since {0}', new Date(p.since).toLocaleDateString(document.documentElement.lang === 'ml' ? 'ml-IN' : 'en-GB', { month: 'long', year: 'numeric' }))}</p>` : ''}</div></div>
       <div class="pf-tiles">${tile(`${p.rating}${p.provisional ? '?' : ''}`, 'Rating')}${tile(p.rank ? `#${p.rank}` : '–', 'Rank')}${tile(p.hands, 'Hands')}${tile(`${won}%`, 'Hands won')}${tile(p.bids ? `${made}%` : '–', 'Contracts made')}${tile(p.matches ? `${p.matches_won}/${p.matches}` : '–', 'Matches won')}</div>
       ${p.provisional ? `<p class="pf-sub">${T('{0} more hands for a settled rating and a rank.', p.minHands - p.hands)}</p>` : ''}
       ${diff === null ? '' : `<p class="pf-sub">${diff === 0 ? T('Level with you on rating.') : diff > 0 ? T('{0} rating points above you.', diff) : T('{0} rating points below you.', -diff)}</p>`}
@@ -351,7 +351,7 @@
       ${badges.length ? `<ul class="pf-badges">${badges.map((b) => `<li><span>${b[1]}</span>${T(b[2])}</li>`).join('')}</ul>` : `<p class="pf-sub">${T('No badges yet. They come with hands played.')}</p>`}
       ${pr ? `<p class="pf-sub"><span class="pf-dot${pr.online ? ' on' : ''}"></span>${whereText(pr)}</p>` : ''}
       <div class="row pf-acts">${p.canFollow ? `${p.followsMe ? `<em class="pf-fm">${T(p.following ? 'Friend' : 'Follows you')}</em>` : ''}${pr ? goBtns(pr) : ''}${folBtn(p.id, p.following)}` : ''}
-        ${!account && followsOn ? `<em class="pf-fm">${T('Sign in to follow players.')}</em>` : ''}${mine ? `<button type="button" class="btn" data-av="pick">${T('Change picture')}</button>` : ''}${throwBtn(profSeat, p.id)}<button type="button" class="btn" data-close>${T('Close')}</button></div></div>`;
+        ${!account && followsOn && !p.bot ? `<em class="pf-fm">${T('Sign in to follow players.')}</em>` : ''}${mine ? `<button type="button" class="btn" data-av="pick">${T('Change picture')}</button>` : ''}${throwBtn(profSeat, p.id)}<button type="button" class="btn" data-close>${T('Close')}</button></div></div>`;
   }
   // ---- The year's recap (src/recap.js): a run of cards for the signed-in player, opened from the lobby button.
   // Shown until the end of January after the year. The numbers come from the server; the wording is here.
@@ -441,7 +441,7 @@
   socket.on('errorMsg', () => { if (!$('recap').classList.contains('hidden') && !recap) closeRecap(); });
 
   let profOpen = null, profSeat = null;   // profSeat: the card was opened from this seat at the table (it then offers "Throw something")
-  const throwBtn = (seat, pid) => (seat === null || !room || !room.reactions || room.mySeat === null || !room.seats[seat] || room.seats[seat].kind === 'empty' || (pid !== undefined && room.seats[seat].pid !== pid) ? ''
+  const throwBtn = (seat, pid) => (seat === null || !room || !room.reactions || room.mySeat === null || !room.seats[seat] || room.seats[seat].kind === 'empty' || (pid !== undefined && (room.seats[seat].pid || room.seats[seat].botId) !== pid) ? ''
     : `<button type="button" class="btn" data-throwat="${seat}">${T(seat === room.mySeat ? 'Show a sticker' : 'Throw something')}</button>`);
   socket.on('profile', (p) => { if (!p) return; profOpen = p.id; openModal(profileHtml(p), true, 'profile'); });
 
@@ -482,7 +482,7 @@
     const s = room && room.seats[i];
     if (!s || s.kind === 'empty') return;
     profSeat = i;
-    if (s.pid) return socket.emit('profile', { id: s.pid });
+    if (s.pid || s.botId) return socket.emit('profile', { id: s.pid || s.botId });
     const bot = s.kind === 'bot', char = bot && BOT_CHAR[s.name];
     openModal(`<div class="pf"><div class="pf-head">${avHtml(s, 'huge')}<div><h3>${esc(nameOf(i))}${i === room.mySeat ? ` <em>(${T('you')})</em>` : ''}</h3>
         <p class="pf-title">${bot ? `${T('Bot')}${char && CHAR_NAME[char] ? ` · ${CHAR_NAME[char]}` : ''}` : T('Guest')}</p></div></div>
@@ -1882,6 +1882,7 @@
         body = `${s.kunukku || shedding.has(s.seat) ? `<span class="kunukku" title="${T(KUNUKKU_TIP)}">${KUNUKKU}</span>` : ''}${g && g.phase === 'playing' && !firstLead ? `<span class="cnt" title="${T('Cards in hand')}">${g.handCounts[s.seat]}</span>` : ''}${toks.length ? `<div class="toks">${toks.join('')}</div>` : ''}
           <div class="nm">${anyBot ? '' : `<button type="button" class="avwrap" data-seatcard="${s.seat}" aria-label="${T('Profile')}">${avHtml(s)}</button>`}<div class="who${[...nameOf(s.seat)].length > 12 ? ' long' : ''}">${anyBot ? T('Any bot') : nameBtn(s.seat)}${(() => {   // under the name, small: tick + rating, "you". The name line keeps the whole name.
             const sub = [];
+            if (s.kind === 'bot' && s.rating != null && !anyBot) sub.push(`<span class="rt" title="${T('Rating')}">${s.rating}${s.provisional ? '?' : ''}</span>`);
             if (s.verified) sub.push(`<span class="tick" title="${T('Registered player')}">✓</span>${s.rating != null && !anyBot ? `<span class="rt" title="${T('Rating')}">${s.rating}${s.provisional ? '?' : ''}</span>` : ''}`);
             const tuned = `${g && s.tuned ? `<svg viewBox="0 0 16 16" width=".85em" height=".85em" fill="currentColor" style="vertical-align:-.08em"><title>${T('Bids with numbers tuned on human play')}</title><circle cx="8" cy="5" r="3.2"/><path d="M2 15c0-3.6 2.7-5.6 6-5.6s6 2 6 5.6z"/></svg>` : ''}`;
             if (tuned) meta.push(tuned);   // a bot's mark sits with its "bot · Bold" line

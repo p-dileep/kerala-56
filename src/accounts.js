@@ -85,7 +85,8 @@ function supabaseRemote(url, key) {
 // remote: the shared store (Supabase, or a fake in the tests); without one, `file` (local server) or memory.
 // With a remote this server's copy is only a cache: unknown names are looked up, a player's record is
 // re-read when they sign in or reconnect, and the list of registered names is re-read every few minutes.
-function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [], remote = null, namesEveryMs = 5 * 60 * 1000 } = {}) {
+// bots: { name: starting record } gives each named bot a record of its own (rated like a player, no sign-in).
+function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [], bots = null, remote = null, namesEveryMs = 5 * 60 * 1000 } = {}) {
   remote = remote || (url ? supabaseRemote(url, key) : null);
   const byId = new Map(), byKey = new Map();
   const heldKeys = new Set();   // names registered elsewhere that this server has not loaded yet
@@ -93,6 +94,8 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
   const reservedKeys = new Set(reserved.map(nameKey));
   const hmacKey = secret || (key ? crypto.createHash('sha256').update('play56-login:' + key).digest() : crypto.randomBytes(32));
   let ready = false;
+  const botKeys = new Set(Object.keys(bots || {}).map(nameKey));
+  const isBot = (rec) => botKeys.has(rec.name_key);
 
   // a row from the store: update the cached record in place (callers may hold it), or add it
   const keep = (row) => {
@@ -113,16 +116,35 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
       if (remote) (await remote.all()).forEach(keep);
       else if (file && fs.existsSync(file)) JSON.parse(fs.readFileSync(file, 'utf8')).forEach(keep);
       ready = true;
+      await addBots();
       if (remote) setInterval(loadNames, namesEveryMs).unref();
     } catch (err) {
       console.error('accounts unavailable:', err.message);
       setTimeout(load, 60 * 1000).unref();
     }
   }
+  // a record for each named bot that has none yet (pin_hash 'bot' matches no PIN, so nobody can sign in as one)
+  async function addBots() {
+    for (const [name, start] of Object.entries(bots || {})) {
+      const k = nameKey(name);
+      if (byKey.has(k)) continue;
+      const rec = { name, name_key: k, pin_hash: 'bot', rating: BASE, hands: 0, hands_won: 0, bids: 0, bids_made: 0, matches: 0, matches_won: 0, ...start };
+      if (remote) {
+        const r = await remote.insert(rec).catch(() => null);
+        if (r && r.row) keep(r.row); else if (r && r.conflict) await fetchOne('name_key', k);   // the other server added it
+      } else {
+        rec.id = byId.size ? Math.max(...byId.keys()) + 1 : 1;
+        rec.created_at = new Date().toISOString();
+        keep(rec);
+      }
+    }
+    if (!remote && bots) saveFile();
+  }
+  const botId = (name) => { const rec = botKeys.has(nameKey(name)) && byKey.get(nameKey(name)); return rec ? rec.id : null; };
   const loaded = load();
 
   const sign = (rec) => `${rec.id}.${crypto.createHmac('sha256', hmacKey).update(`${rec.id}.${rec.pin_hash}`).digest('base64url').slice(0, 32)}`;
-  const publicView = (rec) => ({ id: rec.id, name: rec.name, avatar: rec.avatar || '', ...Object.fromEntries(STATS.map((s) => [s, s === 'rating' ? Math.round(rec[s]) : rec[s]])), provisional: rec.hands < NEW_HANDS });
+  const publicView = (rec) => ({ id: rec.id, name: rec.name, avatar: rec.avatar || '', ...Object.fromEntries(STATS.map((s) => [s, s === 'rating' ? Math.round(rec[s]) : rec[s]])), provisional: rec.hands < NEW_HANDS, ...(isBot(rec) ? { bot: true } : {}) });
 
   function checkName(name) {
     const n = String(name || '').replace(/[<>]/g, '').trim().replace(/\s+/g, ' ');
@@ -164,7 +186,7 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
     // a fresh copy from the store: the other server (or the table editor) may have changed it, or created it
     let rec = byKey.get(k);
     if (remote) rec = (await fetchOne(rec ? 'id' : 'name_key', rec ? rec.id : k)) || rec;
-    if (!rec || !(await pinMatches(pin, rec.pin_hash))) {
+    if (!rec || isBot(rec) || !(await pinMatches(pin, rec.pin_hash))) {
       const n = (f && !(f.until && f.until <= Date.now()) ? f.n : 0) + 1;   // a lock that ran out starts a new count
       fails.set(k, { n, until: n >= LOCK_FAILS ? Date.now() + LOCK_MS : 0 });
       return { err: rec ? 'Wrong PIN.' : 'No player with that name. Register it first.' };
@@ -242,8 +264,8 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
       boardReadAt = now;
       await remote.all().then((rows) => rows.forEach(keep)).catch(() => {});
     }
-    const row = (rec) => ({ id: rec.id, name: rec.name, avatar: rec.avatar || '', rating: Math.round(rec.rating), hands: rec.hands, hands_won: rec.hands_won,
-      active: !!rec.last_seen && now - Date.parse(rec.last_seen) < ACTIVE_DAYS * 24 * 3600 * 1000 });
+    const row = (rec) => ({ id: rec.id, name: rec.name, avatar: rec.avatar || '', rating: Math.round(rec.rating), hands: rec.hands, hands_won: rec.hands_won, ...(isBot(rec) ? { bot: true } : {}),
+      active: isBot(rec) || !!rec.last_seen && now - Date.parse(rec.last_seen) < ACTIVE_DAYS * 24 * 3600 * 1000 });
     const played = [...byId.values()].filter((rec) => rec.hands > 0).sort((a, b) => b.rating - a.rating || b.hands - a.hands || a.id - b.id);
     return {
       ranked: played.filter((rec) => rec.hands >= NEW_HANDS).slice(0, BOARD_MAX).map(row),
@@ -257,7 +279,7 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
   function search(q, limit = 10) {
     const k = nameKey(q);
     if (k.length < 2) return [];
-    const hit = [...byId.values()].filter((rec) => rec.name_key.includes(k));
+    const hit = [...byId.values()].filter((rec) => rec.name_key.includes(k) && !isBot(rec));
     hit.sort((a, b) => (b.name_key.startsWith(k) - a.name_key.startsWith(k)) || a.name_key.localeCompare(b.name_key));
     return hit.slice(0, limit).map((rec) => ({ id: rec.id, name: rec.name, avatar: rec.avatar || '', rating: Math.round(rec.rating), provisional: rec.hands < NEW_HANDS }));
   }
@@ -273,7 +295,7 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
   }
 
   return {
-    loaded, register, login, resume, refresh, recordHand, checkName, board, search, profile, setAvatar,
+    loaded, register, login, resume, refresh, recordHand, checkName, board, search, profile, setAvatar, botId,
     ready: () => ready,
     isHeld: (name) => byKey.has(nameKey(name)) || heldKeys.has(nameKey(name)),
     get: (id) => (byId.has(id) ? publicView(byId.get(id)) : null)

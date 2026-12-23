@@ -1179,3 +1179,6 @@ body.four .mat-info .su-C, body.four .center .su-C { color: var(--mat-green) !im
   .handrig .hand-chips i { width: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .handrig { display: none; } }
+
+/* leaderboard: the word after a bot's name */
+.botword { margin-left: 6px; font-size: .72em; letter-spacing: .04em; text-transform: uppercase; opacity: .62; }

@@ -145,8 +145,12 @@ The two exam papers (points given away per lead, all cards known; lower is bette
 Reading: the play-out makes the bot stronger overall, mostly on the cards it FOLLOWS with; on these two lead
 papers it is no better than the rules yet. The low-card read helps on both papers. What is still missing for
 3c is a belief about who holds the OTHER Jack (silence in the auction, cards thrown), and rollouts that play
-the tactic themselves. Not switched on anywhere: which bots get it is the owner's call (it would blur the
-human-tuned / self-play comparison, and the neural bots already play from a search-trained net).
+the tactic themselves. Switched ON for live play on 2026-12-23 at the collaborator's decision ("we can go back later"): `server.js`
+sets `playSearch` 2 for every bot decision that goes through the rules (the neural bots' own card play is
+untouched; `DEFAULT_PARAMS.playSearch` stays 0, so tests, tuning and self-play are as before).
+To go back: set the environment variable `PLAY_SEARCH=0` on the server (1 = leads only), no code change needed.
+Owner, please note: this blurs the human-tuned / self-play comparison from this date; both halves get the
+same play-out on top of their own numbers.
 
 ## 4. Bot ratings from the log
 

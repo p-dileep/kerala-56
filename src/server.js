@@ -35,6 +35,10 @@ const COMMIT = process.env.GAME_VERSION || process.env.RENDER_GIT_COMMIT || null
 const GAME_VERSION = COMMIT && `${process.env.RENDER ? 'render' : 'play56.in'}@${COMMIT}`;
 
 const BOT_NAMES = ['Kuttan', 'Ammini', 'Pappan', 'Chinnu', 'Unni', 'Kunjamma', 'Navratilova', 'Buffett', 'Chamberlain', 'Eisenhower'];
+// Card choice by play-out on sampled layouts for every bot that plays by the rules (bot.js playSearch: 0 off, 1 leads,
+// 2 every card). On since 2026-12-23 at the collaborator's request: +0.13 chips a hand against the rules alone in
+// duplicate play (docs/claude-plans/2026-12-23_bot-conventions-and-ratings.md). Set PLAY_SEARCH=0 to switch it off.
+const PLAY_SEARCH = ['0', '1', '2'].includes(process.env.PLAY_SEARCH) ? Number(process.env.PLAY_SEARCH) : 2;
 // Neural-net bots (card play by src/netplay.js, 6 players only). A 6-player match always gets at least one.
 const PICK_ONLY = NetPlay.NAMES;
 const pickRandom = (a) => a[crypto.randomInt(a.length)];
@@ -499,6 +503,7 @@ function autoAct(room, seat) {
     const netCard = NetPlay.NAMES.includes(name) && s.kind === 'bot' && g.phase === 'playing'
       ? (Bot.LEVEL_SEARCH_BOTS.has(name) && (Bot.partnerJackLead(view) || ntLead(view))) || NetPlay.choose(view) : null;
     const P = Bot.paramsFor(room.botStyle, name);
+    P.playSearch = PLAY_SEARCH;   // the rule bots choose their card by play-out (2026-12-23); PLAY_SEARCH=0 goes back to the rules alone
     // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)
     if (room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat))) {
       P.ntCount = Bot.NT_COUNT_WITH_HUMAN;

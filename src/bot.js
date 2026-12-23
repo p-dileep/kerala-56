@@ -121,6 +121,13 @@ const DEFAULT_PARAMS = {
   // calls are read this way. Bots do not ask like this themselves, so among bots alone 1 loses a little (3000 duplicate
   // deals: -0.010 +/- 0.003 chips a hand); server.js gives a bot the seats of its human team mates.
   probeBack: 0, probeGap: 0, probeWeigh: 1,
+  // playSearch: choose the card by playing sampled layouts out instead of by the rules alone (0 = off, 1 = when
+  // leading, 2 = every card). playSearchDeals layouts that fit the auction and the play so far; each legal card is
+  // played and the hand finished by the rule bot for all seats; the best average result (contract chips, points as
+  // a tie-break) wins if it beats the rules' card by playSearchMargin chips. sigLowVoid: share of layouts in which a
+  // seat that followed its team's winning Jack with a pointless card is given none of that suit (a read, not a
+  // certainty). See docs/claude-plans/2026-12-23_bot-conventions-and-ratings.md.
+  playSearch: 0, playSearchDeals: 40, playSearchMargin: 0.2, sigLowVoid: 0.3,
   // show the opponents' Jack (user, 2026-12-10): where I would pass, my team opened, a team mate has shown Jacks in
   // 2+ suits or bid NT, and I hold the other Jack of a suit an opponent showed a Jack in: bid that suit at the
   // minimum (up to oppJackMax) so the team knows that suit is stopped for NT (0 = off)
@@ -1068,7 +1075,86 @@ function ntPlanFollow(view, P, rng = Math.random) {
   return best[0][0];
 }
 
+// ---- choosing by play-out (see playSearch)
+// What the play so far says about the unseen hands, on top of the auction (inferFacts):
+//  - a seat that did not follow a led suit holds none of it (certain);
+//  - sigLowVoid: a seat that followed its own team's winning Jack with a pointless card, having had the chance to
+//    feed points, is probably out of the suit. Not certain, so it is applied to that share of the layouts.
+function playBeliefs(view, P, rng) {
+  const facts = inferFacts(view);
+  const tricks = {};
+  for (const x of view.played || []) (tricks[x.trick] = tricks[x.trick] || []).push(x);
+  const N = view.players || 6, later = new Set();
+  const done = Object.values(tricks).filter((t) => t.length === N);
+  for (const t of Object.values(tricks)) for (const x of t.slice(1)) if (x.card.suit !== t[0].card.suit) facts.voids[x.seat].add(t[0].card.suit);
+  if (P.sigLowVoid > 0) {
+    const trump = view.contract.suit === 'NT' ? null : view.contract.suit;
+    for (const t of done) {
+      const X = t[0].card.suit, w = t[E.winningIndex(t.map((x) => ({ seat: x.seat, card: x.card })), trump)];
+      if (X === trump || w.card.rank !== 'J' || w.card.suit !== X) continue;
+      for (const x of t) {
+        if (x.seat === w.seat || x.seat === view.mySeat || E.team(x.seat) !== E.team(w.seat) || x.card.suit !== X || pts(x.card) > 0) continue;
+        if ((view.played || []).some((y) => y.seat === x.seat && y.card.suit === X && y.trick > x.trick)) continue;   // seen with the suit since
+        if (rng() < P.sigLowVoid) later.add(`${x.seat}:${X}`);
+      }
+    }
+    for (const k of later) { const [st, su] = k.split(':'); facts.voids[Number(st)].add(su); }
+  }
+  return facts;
+}
+// The hand played to its end from this position on one layout: I play `cardId`, then every seat plays by the
+// rules (no search inside). Returns the result for my team: the chips of the contract, the points as a tie-break.
+function playOutFrom(view, hands, cardId, playP) {
+  const seat = view.mySeat, me = E.team(seat);
+  const st = {
+    settings: view.settings, phase: 'playing', handNo: view.handNo, dealer: view.dealer, tables: [99, 99], history: [], winner: null, log: [],
+    hands: hands.map((h) => E.sortHand(h.slice())), turn: seat, bidding: view.bidding, contract: view.contract,
+    trick: { leader: view.trick.leader, cards: view.trick.cards.slice(), complete: false, winner: null },
+    tricksTaken: view.tricksTaken.slice(), points: view.points.slice(), played: (view.played || []).slice(), lastTrick: view.lastTrick, trickNo: view.trickNo, result: null
+  };
+  E.playCard(st, seat, cardId);
+  for (let guard = 0; st.phase === 'playing' && guard < 400; guard++) {
+    if (st.trick.complete) { E.collectTrick(st); continue; }
+    E.playCard(st, st.turn, choosePlay(botView(st, st.turn), playP));
+  }
+  if (!st.result) return 0;
+  const t = E.bidBaseTables(st.contract.value), chips = st.result.made ? t.win : -t.lose;
+  return (st.contract.team === me ? chips : -chips) + (st.points[me] - st.points[1 - me]) / 100;
+}
+// Try every card I may play on playSearchDeals layouts that fit what is known and believed, and return the one
+// that does best on average, or null to leave the choice to the rules: when nothing can be laid out, or when
+// the best card is not at least playSearchMargin chips better than the card the rules would play.
+function searchPlay(view, P, ruleCard, rng = Math.random) {
+  const legal = view.hand.filter((c) => view.legal.cards.includes(c.id));
+  const kinds = [...new Map(legal.map((c) => [c.rank + c.suit, c])).values()];
+  if (kinds.length < 2) return null;
+  const playP = { ...DEFAULT_PARAMS, useTracking: 0, playSearch: 0 };
+  const sum = new Map(kinds.map((c) => [c.rank + c.suit, 0]));
+  let n = 0;
+  for (let d = 0; d < P.playSearchDeals; d++) {
+    const hands = dealUnseen(view, playBeliefs(view, P, rng), rng);
+    if (!hands) continue;
+    let ok = true;
+    const got = [];
+    for (const c of kinds) { try { got.push(playOutFrom(view, hands, c.id, playP)); } catch (e) { ok = false; break; } }
+    if (!ok) continue;
+    n++;
+    kinds.forEach((c, i) => sum.set(c.rank + c.suit, sum.get(c.rank + c.suit) + got[i]));
+  }
+  if (!n) return null;
+  const rule = legal.find((c) => c.id === ruleCard), ruleKey = rule ? rule.rank + rule.suit : null;
+  const best = kinds.slice().sort((a, b) => sum.get(b.rank + b.suit) - sum.get(a.rank + a.suit))[0];
+  const gain = (sum.get(best.rank + best.suit) - (ruleKey ? sum.get(ruleKey) : -Infinity)) / n;
+  return gain >= P.playSearchMargin ? best.id : null;
+}
+
 function choosePlay(view, P = DEFAULT_PARAMS) {
+  // playSearch: the rules pick a card, then (1: when leading, 2: on every card) the play-out may overrule it
+  const ruleCard = choosePlayRules(view, P);
+  if (!P.playSearch || !P.playSearchDeals || (P.playSearch < 2 && view.trick.cards.length)) return ruleCard;
+  return searchPlay(view, P, ruleCard) || ruleCard;
+}
+function choosePlayRules(view, P = DEFAULT_PARAMS) {
   const legalIds = new Set(view.legal.cards);
   const legal = view.hand.filter((c) => legalIds.has(c.id));
   if (legal.length === 1) return legal[0].id;

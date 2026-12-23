@@ -111,6 +111,43 @@ The neural bots already learn from such a search (CLAUDE.md, 2026-11-18); the tr
 the owner's machine, so steps 2 and 3 for those bots are his to run. Scratch scripts for the measurements are
 not in the repo (they read the private hand log).
 
+## 3d. Choosing the card by play-out  -> `playSearch` (built, off by default)
+
+`searchPlay` in src/bot.js: before a card, deal the unseen cards `playSearchDeals` (40) ways that fit the auction
+and the play so far, play every legal card on each layout with the rule bot finishing the hand for all seats, and
+take the best average (the contract's chips, points as a tie-break) when it beats the rules' card by
+`playSearchMargin` (0.2 chips). `playSearch` 1 = leads only, 2 = every card. `playBeliefs` adds what the play
+shows: seats that failed to follow (certain), and `sigLowVoid` (0.3): in that share of layouts a seat that
+followed its team's winning Jack with a pointless card gets none of the suit (a read, not a rule).
+
+Duplicate play against the default rule bot (same deals, sides swapped; chips per hand):
+
+| Setting | Deals | Result |
+|---|---|---|
+| every card, 40 layouts (the defaults) | 1600 | +0.132 +/- 0.018 |
+| every card, 40 layouts, no low-card read | 700 | +0.130 +/- 0.026 |
+| every card, 40 layouts, with the read (same 700 deals) | 700 | +0.141 +/- 0.026 |
+| leads only, 40 layouts | 700 | +0.045 +/- 0.025 |
+| every card, 16 layouts | 1200 | +0.022 +/- 0.022 |
+| off (control) | 1500 | 0.000 +/- 0.000 |
+
+16 layouts are too few; 40 give about the gain the 2026-11-18 note reports for its search. Cost: about 0.3-0.4 s of
+computing per HAND with the play-out on (6 and 8 players), a few milliseconds a card. 8-player hands run clean.
+`npm test` files pass with it off; the known replay-timing failure in test/socket.js is unchanged.
+
+The two exam papers (points given away per lead, all cards known; lower is better):
+
+| Paper | Positions | Rule bot | Play-out | Play-out without the low-card read |
+|---|---|---|---|---|
+| 3c, left opponent's Jack | 95 | 1.44 | 1.73 | 1.91 |
+| 3a, low card under our Jack | 200 | 2.67 | 2.59 | 2.83 |
+
+Reading: the play-out makes the bot stronger overall, mostly on the cards it FOLLOWS with; on these two lead
+papers it is no better than the rules yet. The low-card read helps on both papers. What is still missing for
+3c is a belief about who holds the OTHER Jack (silence in the auction, cards thrown), and rollouts that play
+the tactic themselves. Not switched on anywhere: which bots get it is the owner's call (it would blur the
+human-tuned / self-play comparison, and the neural bots already play from a search-trained net).
+
 ## 4. Bot ratings from the log
 
 Every seat rated the same way (the plain 2026-11-20 Elo, all from 1000, bots included), over the logged hands:

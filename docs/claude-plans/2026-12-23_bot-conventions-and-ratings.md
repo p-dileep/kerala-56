@@ -50,6 +50,39 @@ c. A lead toward an opponent's shown Jack, chosen by where that opponent sits (w
 `track()` already places shown cards and voids; each rule needs: how often the situation occurs in the log,
 what the solver (`src/review.js`) says the bots lost there, a knob, and a duplicate A/B.
 
+### 3c measured (2026-12-23): tactics are situational, so they must be weighed, not hard-coded
+
+The collaborator's clarification: these are tactics a good player is aware of and uses when the position calls
+for it; he does not want them as fixed rules. 3c in full: defending against a suit contract and on lead, with
+no Jack to lead and trump being the opponents' strength, lead a side suit X in which the opponent who plays
+LAST to the trick showed a Jack in the auction. Equal cards: the first one played wins, so a team mate holding
+the other Jack of X takes the trick before the opponent's Jack gets its turn.
+
+Log, 6-player suit contracts: 356 such positions (279 led by a bot, 77 by a human). The newest 150 solved with
+all cards known (the solver of src/review.js; points for the defending side, positive = leading X is better):
+
+| | Positions | X vs the best other side suit | X vs a trump lead |
+|---|---|---|---|
+| A team mate holds the other Jack of X | 43 | +3.35 | +4.50 |
+| No team mate holds it | 107 | -4.36 | -0.94 |
+| All | 150 | -2.16 | +0.50 |
+
+So as a fixed rule it would lose 2 points a time; used when a team mate probably holds the other Jack it gains
+3 to 4. That is a judgement about where the unseen cards are, which is what the layout sampling
+(`inferFacts` / `dealUnseen`) and a search over sampled layouts are for.
+In these positions the lead gave away 2.69 points on average when a bot led (117) and 1.67 when a human led (33).
+
+Proposed way of working, replacing "one rule per tactic":
+1. A tactics exam: for each tactic, the logged positions where it applies, solved; a bot's score is the points
+   its choices give away there. Run on every bot change. (3c above is the first paper.)
+2. Better beliefs, not rules: what a card or a call says about a hand becomes a weight on the sampled layouts
+   (a team mate throwing a pointless card under our Jack is probably out of the suit; trumps played place the
+   rest; a team mate's silence over X says something about its Jack).
+3. Choose by playing the sampled layouts out, so a tactic is used when it pays in that position.
+The neural bots already learn from such a search (CLAUDE.md, 2026-11-18); the training code and data are on
+the owner's machine, so steps 2 and 3 for those bots are his to run. Scratch scripts for the measurements are
+not in the repo (they read the private hand log).
+
 ## 4. Bot ratings from the log
 
 Every seat rated the same way (the plain 2026-11-20 Elo, all from 1000, bots included), over the logged hands:

@@ -117,10 +117,10 @@ const DEFAULT_PARAMS = {
   // suit in the auction, is asking who can cut X (a human convention; see 2026-12-23_bot-conventions-and-ratings.md).
   // Answer: NS with no card of X; a team mate who called the team's suit, and the last team mate to speak, go back
   // to that suit at the minimum unless the hand supports X (its Jack, or 3 cards with the 9) or rates the team's suit
-  // less than probeGap above X; capped by backMaxValue. 0 = off, 1 = for any partner, or a list of the seats whose
+  // less than probeGap above X (probeWeigh 1: both suits played out on sampled layouts; 0: by the estimate); capped by backMaxValue. 0 = off, 1 = for any partner, or a list of the seats whose
   // calls are read this way. Bots do not ask like this themselves, so among bots alone 1 loses a little (3000 duplicate
   // deals: -0.010 +/- 0.003 chips a hand); server.js gives a bot the seats of its human team mates.
-  probeBack: 0, probeGap: 0,
+  probeBack: 0, probeGap: 0, probeWeigh: 1,
   // show the opponents' Jack (user, 2026-12-10): where I would pass, my team opened, a team mate has shown Jacks in
   // 2+ suits or bid NT, and I hold the other Jack of a suit an opponent showed a Jack in: bid that suit at the
   // minimum (up to oppJackMax) so the team knows that suit is stopped for NT (0 = off)
@@ -446,8 +446,16 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
         const mySuits = teamSuits.filter((y) => b.actions.some((a, i) => i < at && a.seat === seat && (a.type === 'bid' || a.type === 'plus') && a.suit === y));
         if (!supportsX) {
           const Y = (lastMate ? teamSuits : mySuits).filter((y) => legal.suits.includes(y)).sort((x, y) => teamAware(y) - teamAware(x))[0];
-          // only when, from this seat, the team's suit rates at least probeGap above X with what the auction showed
-          if (Y && teamAware(Y) >= teamAware(X) + P.probeGap) return { type: 'bid', value: legal.minBid, suit: Y };
+          // Not a rule: go back only when the team's suit should play at least probeGap points better than X.
+          // probeWeigh: judged by playing sampled layouts out in both suits (X with the asker as declarer);
+          // without it, or with no layouts, by the estimate with what the auction showed.
+          if (Y) {
+            const mean = (r) => r.reduce((x, y) => x + y, 0) / r.length;
+            const rx = P.probeWeigh && P.simDeals ? simRun(view, X, P, Math.random, hb) : null;
+            const ry = rx ? simRun(view, Y, P, Math.random, seat) : null;
+            const better = rx && ry ? mean(ry) >= mean(rx) + P.probeGap : teamAware(Y) >= teamAware(X) + P.probeGap;
+            if (better) return { type: 'bid', value: legal.minBid, suit: Y };
+          }
         }
       }
     }

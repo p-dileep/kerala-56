@@ -32,6 +32,14 @@ Numbers:
   0.000 +/- 0.000. `npm test` files pass (`test/probe.js` added); the known replay-timing failure in
   test/socket.js is unchanged.
 
+Reworked the same day at the collaborator's request ("not a strict rule, let the bot weigh it"): `probeWeigh` 1
+(default) has the bot play sampled layouts out in both suits (the asked suit with the asker as declarer) and go
+back only when the team's suit does at least `probeGap` points better; NS with none of the suit is kept as it
+is plain information. On the logged calls this changes little (33-37 of the ~35 go-backs remain): the bot's
+layouts nearly always rate the team's suit at least level. With all cards known and perfect play (10-12 of
+those hands solved, slow): team's suit better in 4-5, asked suit better in 5-6. So the evidence stays "about
+level"; the case for the answer is the player's, that the decision and the information go back to the asker.
+
 Note: a call "without the Jack" is not chosen by the player, the engine marks it from the hand.
 
 ## 2. The blocking jump (28 -> 35 to deny the opponents cheap calls)  -> not built

@@ -562,7 +562,7 @@
 
   // Replays: the signed-in player's logged hands of the past week, stepped through from the deal, call by call,
   // card by card; and one shared hand, opened from its link (?hand=...) by anyone.
-  let replays = [], rpTimer = null, rpShared = false, rpCallsOpen = false;
+  let replays = [], rpTimer = null, rpShared = false;
   const rpStop = () => { clearInterval(rpTimer); rpTimer = null; };
   socket.on('myHands', (rows) => { replays = rows; rpShared = false; showReplayList(); });
   const sharedLink = () => new URLSearchParams(location.search).get('hand');
@@ -598,54 +598,108 @@
       <div class="row"><button class="btn" data-close>${T('Close')}</button></div>`, true);
     $('modalBody').querySelectorAll('[data-rp]').forEach((b) => (b.onclick = () => showReplay(replays[Number(b.dataset.rp)], 0)));
   }
-  // step 0 = the deal; then one step per call; then one per card played
+  // The replay is a table seen from above with every hand face up: the seats sit round the felt in their team
+  // colours, calls show as bubbles at the seats, cards go to the middle as they were played, and the points
+  // each team has taken run along the top. step 0 = the deal; then one step per call; then one per card played.
+  const RT_POS = { 6: [[50, 86], [85, 66], [85, 31], [50, 11], [15, 31], [15, 66]], 8: [[50, 88], [81, 80], [90, 50], [81, 19], [50, 10], [19, 19], [10, 50], [19, 80]] };
+  const RT_POS_NARROW = { 6: [[50, 88], [76, 65], [76, 34], [50, 11], [24, 34], [24, 65]], 8: [[50, 92], [77, 75], [77, 50], [77, 25], [50, 8], [23, 25], [23, 50], [23, 75]] };
+  const RT_POS_SHORT = { 6: [[50, 85], [84, 67], [84, 31], [50, 14], [16, 31], [16, 67]], 8: [[50, 86], [82, 86], [84, 50], [82, 14], [50, 14], [18, 14], [16, 50], [18, 86]] };   // a phone held sideways
+  // the tricks of a logged hand: who led, who took it (the next trick's leader; the last trick's side is read
+  // off the final points) and what it was worth
+  function rtTricks(h) {
+    const n = h.players, tricks = [];
+    for (const p of h.played) (tricks[p.trick] = tricks[p.trick] || { cards: [], pts: 0, winner: null, team: null }).cards.push(p);
+    const sum = [0, 0];
+    tricks.forEach((t, k) => {
+      t.pts = t.cards.reduce((x, p) => x + (POINTS[p.card.rank] || 0), 0);
+      if (t.cards.length < n) return;
+      if (tricks[k + 1]) { t.winner = tricks[k + 1].cards[0].seat; t.team = t.winner % 2; } else if (h.result && h.result.points) {
+        const need = [0, 1].map((x) => h.result.points[x] - sum[x]);
+        t.team = need[0] === t.pts && need[1] !== t.pts ? 0 : need[1] === t.pts && need[0] !== t.pts ? 1 : t.pts === 0 ? null : need[0] >= t.pts && need[1] < t.pts ? 0 : need[1] >= t.pts && need[0] < t.pts ? 1 : null;
+      }
+      if (t.team !== null) sum[t.team] += t.pts;
+    });
+    return tricks;
+  }
+  let rpHand = null, rpStep = 0;
+  const rpOpen = () => !$('replay').classList.contains('hidden');
+  function closeReplay() {
+    rpStop(); rpHand = null; $('replay').classList.add('hidden'); $('replay').innerHTML = '';
+    if (rpShared) { rpShared = false; history.replaceState(null, '', location.pathname); }
+  }
   function showReplay(h, step, playing = false) {
-    const A = h.auction.length, last = A + h.played.length;
+    const n = h.players, A = h.auction.length, last = A + h.played.length;
     step = Math.max(0, Math.min(step, last));
     if (!playing || step === last) rpStop();
-    const plays = h.played.slice(0, Math.max(0, step - A));
+    if (rpHand !== h) closeModal();
+    rpHand = h; rpStep = step;
+    const c = h.contract, inPlay = step > A, done = step === last;
+    const calls = h.auction.slice(0, Math.min(step, A)), plays = h.played.slice(0, Math.max(0, step - A));
     const gone = new Set(plays.map((p) => p.card.id));
-    const who = (i) => `<span class="who t${i % 2}">${esc(rpName(h, i))}</span>`;
-    const c = h.contract, calls = h.auction.slice(0, Math.min(step, A));
-    // the whole auction so far stays in view, the newest call marked
-    const callList = calls.length ? `<ol class="rp-calls">${calls.map((a, k) => `<li${k === calls.length - 1 && step <= A ? ' class="now"' : ''}>${who(a.seat)} ${colourSuits(actionNamed(a))}</li>`).join('')}</ol>` : '';
-    // once the cards are being played the calls fold away under one line, a tap brings them back
-    const auction = plays.length && callList ? `<details class="rp-auction"${rpCallsOpen ? ' open' : ''}><summary>${T('The bidding ({0} calls)', A)}</summary>${callList}</details>` : callList;
-    let now;
-    if (!plays.length) now = `<p class="sub">${T('{0} deals.', who(h.dealer))}${calls.length ? '' : ` ${T('All hands are shown.')}`}</p>`;
-    else {                      // play: the trick in progress (or just completed), and the points so far
-      const t = plays[plays.length - 1].trick;
-      now = `<p class="sub">${T('Trick {0}', t + 1)}</p><div class="mini-trick">${plays.filter((p) => p.trick === t).map((p) => `
-        <figure>${cardHTML(p.card)}<figcaption>${who(p.seat)}</figcaption></figure>`).join('')}</div>`;
-    }
-    if (step === last && c) now += `<p class="rp-end"><b>${esc(rpName(h, c.seat))} ${colourSuits(bidText(c.value, c.suit, c.hasJack))}${c.mult > 1 ? ` ×${c.mult}` : ''}: ${rpOutcome(h)}</b></p>`;
-    if (step === last && c && h.review) now += `<div class="review">${reviewHTML(h.review, c, T(c.team ? 'Team B' : 'Team A'))}</div>`;
-    const d = new Date(h.at), head = c && step >= A ? `${who(c.seat)} ${colourSuits(bidText(c.value, c.suit, c.hasJack))}${c.mult > 1 ? ` ×${c.mult}` : ''}` : T('Bidding');
-    openModal(`<div class="rp">
-      <div class="rp-head"><h2>${T('Hand {0}', h.handNo)}</h2><span class="sub">${isNaN(d) ? '' : d.toLocaleDateString()} · ${T(h.players === 8 ? '8 players' : '6 players')}</span><span class="rp-contract">${head}</span></div>
-      ${auction}${now}
-      <div class="deal-list replay">${h.dealt.map((cards, i) => `
-        <div class="deal-row t${i % 2} ${c && step >= A && i === c.seat ? 'bidder' : ''}">
-          <div class="who t${i % 2}">${esc(rpName(h, i))}${i === h.me ? ` ${T('(you)')}` : ''}${i === h.dealer ? ` <i class="rp-tag">${T('deals')}</i>` : ''}</div>
-          <div class="deal-cards">${cards.filter((id) => !gone.has(id)).map((id) => cardHTML(cardOf(id))).join('')}</div>
-        </div>`).join('')}</div>
-      <div class="row replay-ctl"><button class="btn" data-step="0" aria-label="${T('Start')}">⏮</button><button class="btn" data-step="${step - 1}" aria-label="${T('Back')}">◀</button>
-        <button class="btn primary" id="rpPlay">${rpTimer ? `❚❚ ${T('Pause')}` : `▶ ${T('Play')}`}</button>
-        <button class="btn" data-step="${step + 1}" aria-label="${T('Next')}">▶</button><button class="btn" data-step="${last}" aria-label="${T('End')}">⏭</button><span>${step} / ${last}</span></div>
-      <div class="row">${h.share ? `<button class="btn" id="rpShare">${T('Share this hand')}</button>` : ''}${rpShared ? '' : `<button class="btn" id="rpBack">${T('My hands this week')}</button>`}<button class="btn" id="rpClose">${T(rpShared ? 'Go to the tables' : 'Close')}</button></div></div>`, false, 'replay');
-    const det = $('modalBody').querySelector('.rp-auction');
-    if (det) det.ontoggle = () => { rpCallsOpen = det.open; };
-    $('modalBody').querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => showReplay(h, Number(b.dataset.step))));
+    const tricks = rtTricks(h), tNow = plays.length ? plays[plays.length - 1].trick : -1;
+    const shown = plays.filter((p) => p.trick === tNow), trick = tNow >= 0 ? tricks[tNow] : null, full = !!trick && shown.length === n;
+    const pts = [0, 1].map((x) => tricks.reduce((s2, t, k) => s2 + (t.team === x && (k < tNow || (k === tNow && full)) ? t.pts : 0), 0));
+    const base = h.me >= 0 ? h.me : c ? c.seat : 0;                    // the seat drawn at the bottom
+    const pos = (matchMedia('(max-height: 520px)').matches ? RT_POS_SHORT : narrow() ? RT_POS_NARROW : RT_POS)[n] || RT_POS[6];
+    const at = (i) => pos[(i - base + n) % n];
+    const teamName = (x) => T(x ? 'Team B' : 'Team A');
+    const lastCall = new Map(); calls.forEach((a, k) => lastCall.set(a.seat, { a, k }));
+    const high = [...calls].reverse().find((a) => a.type === 'bid' || a.value);
+    const turn = done ? -1 : step < A ? h.auction[step].seat : h.played[step - A] ? h.played[step - A].seat : -1;   // who acts next
+    const seats = h.dealt.map((cards, i) => {
+      const [x, y] = at(i), s = h.seats[i], said = !inPlay && lastCall.get(i);
+      const side = y > 70 ? 'bottom' : y < 25 ? 'top' : x < 50 ? 'left' : 'right';
+      const tags = [i === h.dealer ? T('deals') : '', c && step >= A && i === c.seat ? T('bid') : ''].filter(Boolean).join(' · ');
+      return `<div class="rt-seat t${i % 2} ${side}${turn === i ? ' turn' : ''}${trick && full && trick.winner === i ? ' won' : ''}" style="left:${x}%;top:${y}%">
+        <div class="rt-name">${avHtml({ name: s.name, kind: s.kind })}<div><b>${esc(rpName(h, i))}</b><small>${teamName(i % 2)}${i === h.me ? ` · ${T('you')}` : ''}${tags ? ` · ${tags}` : ''}</small></div></div>
+        <div class="rt-hand">${cards.filter((id) => !gone.has(id)).map((id) => cardHTML(cardOf(id))).join('')}</div>
+        ${said ? `<div class="rt-said${said.k === calls.length - 1 ? ' now' : ''}${said.a.type === 'pass' ? ' quiet' : ''}">${colourSuits(actionNamed(said.a))}</div>` : ''}</div>`;
+    }).join('');
+    // the middle of the felt: the standing bid while they call, the trick while they play, the outcome at the end
+    let mid;
+    if (!inPlay) mid = `<div class="rt-mid">${high ? `<div class="rt-bid">${colourSuits(bidText(high.value, high.suit, high.hasJack))}</div><div class="rt-sub">${esc(rpName(h, high.seat))}</div>` : `<div class="rt-sub note">${T('{0} deals.', esc(rpName(h, h.dealer)))}</div>`}</div>`;
+    else mid = shown.map((p, k) => { const [x, y] = at(p.seat); return `<div class="rt-played${k === shown.length - 1 && !done ? ' new' : ''}${full && trick.winner === p.seat ? ' won' : ''}" style="left:${50 + (x - 50) * (narrow() ? 0.52 : 0.34)}%;top:${50 + (y - 50) * (narrow() ? 0.4 : 0.36)}%">${cardHTML(p.card)}<span class="rt-by t${p.seat % 2}">${esc(rpName(h, p.seat))}</span></div>`; }).join('')
+      + (full && trick.team !== null ? `<div class="rt-mid low"><div class="rt-sub">${T('{0} takes {1}', trick.winner !== null ? esc(rpName(h, trick.winner)) : teamName(trick.team), trick.pts)}</div></div>` : '');
+    if (done && c) mid += `<div class="rt-end"><b>${esc(rpName(h, c.seat))} ${colourSuits(bidText(c.value, c.suit, c.hasJack))}${c.mult > 1 ? ` ×${c.mult}` : ''}</b><span>${rpOutcome(h)}</span></div>`;
+    const d = new Date(h.at);
+    const where = done ? T('End of the hand') : !inPlay ? (step ? T('Bidding: call {0} of {1}', step, A) : T('The deal')) : T('Trick {0}', tNow + 1) + ` · ${T('card {0} of {1}', shown.length, n)}`;
+    const log = `<div class="rt-log"><h3>${T('Bidding')}</h3><ol>${h.auction.map((a, k) => `<li class="${k < calls.length ? '' : 'later'}${k === calls.length - 1 && !inPlay ? ' now' : ''}"><span class="who t${a.seat % 2}">${esc(rpName(h, a.seat))}</span> ${colourSuits(actionNamed(a))}</li>`).join('')}</ol>
+      ${tricks.length ? `<h3>${T('Tricks')}</h3><ol>${tricks.map((t, k) => `<li class="${k < tNow || (k === tNow && full) ? '' : 'later'}${k === tNow ? ' now' : ''}">${t.team === null ? '·' : `<span class="who t${t.team}">${t.winner !== null ? esc(rpName(h, t.winner)) : teamName(t.team)}</span> ${T('{0} pts', t.pts)}`}</li>`).join('')}</ol>` : ''}</div>`;
+    $('replay').innerHTML = `
+      <header class="rt-bar">
+        <div class="rt-title"><b>${T('Hand {0}', h.handNo)}</b><span>${isNaN(d) ? '' : d.toLocaleDateString()}</span></div>
+        <div class="rt-contract">${c && step >= A ? `${esc(rpName(h, c.seat))} <b>${colourSuits(bidText(c.value, c.suit, c.hasJack))}</b>${c.mult > 1 ? ` ×${c.mult}` : ''}` : T('Bidding')}</div>
+        <div class="rt-score"><span class="t0"><i></i>${teamName(0)} <b>${pts[0]}</b></span><span class="t1"><i></i>${teamName(1)} <b>${pts[1]}</b></span></div>
+        <button type="button" class="btn small" id="rpClose" aria-label="${T('Close')}">✕</button>
+      </header>
+      <div class="rt-body"><div class="rt-arena p${n}"><div class="rt-mat"></div>${mid}${seats}</div>${log}</div>
+      <footer class="rt-foot">
+        <div class="rt-where">${where}</div>
+        <div class="rt-ctl"><button class="btn" data-step="0" aria-label="${T('Start')}">⏮</button><button class="btn" data-step="${step - 1}" aria-label="${T('Back')}">◀</button>
+          <button class="btn primary" id="rpPlay">${rpTimer ? `❚❚ ${T('Pause')}` : `▶ ${T('Play')}`}</button>
+          <button class="btn" data-step="${step + 1}" aria-label="${T('Next')}">▶</button><button class="btn" data-step="${last}" aria-label="${T('End')}">⏭</button></div>
+        <div class="rt-acts">${done && c && h.review ? `<button class="btn" id="rpReview">${T('Card review')}</button>` : ''}${h.share ? `<button class="btn" id="rpShare">${T('Share this hand')}</button>` : ''}${rpShared ? `<button class="btn" id="rpHome">${T('Go to the tables')}</button>` : `<button class="btn" id="rpBack">${T('My hands this week')}</button>`}</div>
+      </footer>`;
+    $('replay').classList.remove('hidden');
+    $('replay').querySelectorAll('[data-step]').forEach((b2) => (b2.onclick = () => showReplay(h, Number(b2.dataset.step))));
     $('rpPlay').onclick = () => {
       if (rpTimer) return showReplay(h, step);            // pause where it stands
       let k = step >= last ? -1 : step;                    // at the end: run it again from the deal
-      const tick = () => { if ($('modal').dataset.kind !== 'replay' || $('modal').classList.contains('hidden')) return rpStop(); showReplay(h, ++k, true); };
-      rpTimer = setInterval(tick, 1100); tick();
+      const tick = () => { if (!rpOpen() || rpHand !== h) return rpStop(); showReplay(h, ++k, true); };
+      rpTimer = setInterval(tick, 1200); tick();
     };
-    if ($('rpBack')) $('rpBack').onclick = () => { rpStop(); showReplayList(); };
+    if ($('rpBack')) $('rpBack').onclick = () => { closeReplay(); showReplayList(); };
+    if ($('rpHome')) $('rpHome').onclick = closeReplay;
+    if ($('rpReview')) $('rpReview').onclick = () => openModal(`<h2>${T('Card review')}</h2><div class="review">${reviewHTML(h.review, c, T(c.team ? 'Team B' : 'Team A'))}</div><div class="row"><button class="btn" data-close>${T('Close')}</button></div>`, true);
     if ($('rpShare')) $('rpShare').onclick = () => shareHand(h.share, rpTitle(h));
-    $('rpClose').onclick = () => { rpStop(); closeModal(); if (rpShared) { rpShared = false; history.replaceState(null, '', location.pathname); } };
+    $('rpClose').onclick = closeReplay;
   }
+  document.addEventListener('keydown', (e) => {            // arrows step, space plays, Esc closes
+    if (!rpHand || !rpOpen() || e.target.closest('input, textarea')) return;
+    if (e.key === 'ArrowRight') showReplay(rpHand, rpStep + 1); else if (e.key === 'ArrowLeft') showReplay(rpHand, rpStep - 1);
+    else if (e.key === ' ') { e.preventDefault(); $('rpPlay').click(); } else if (e.key === 'Escape') closeReplay();
+  });
+  addEventListener('resize', () => { if (rpHand && rpOpen() && !rpTimer) showReplay(rpHand, rpStep); });
   const myName = () => {
     if (account) return account.name;
     const n = $('nameInput').value.trim();

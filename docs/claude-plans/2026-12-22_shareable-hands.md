@@ -47,3 +47,26 @@ Also fixed from that pass: Noir accent buttons (dark text on a slightly lighter 
 the Serpentine felt (deepened so its cream text reads: was about 2.4:1), and the cards-left number on a seat
 (now a small tab on the seat's top edge; it was touching the end of the name).
 Left as designed: suits you cannot bid (disabled, dimmed) and the "Bid higher" row (dimmed until pointed at).
+
+## Replay as a table (2026-12-23)
+
+The first viewer listed the hands as rows; the collaborator could not tell the teams apart or follow the play
+and asked for the table itself with every player and card shown. `showReplay` now draws a full-screen overlay
+(`#replay`, classes `rt-*` in style.css):
+
+- seats round the felt in their team colours (name, team, dealer / bidder marks), each with its whole hand face
+  up; the viewer's own seat (or the bidder's, for a shared hand) is at the bottom;
+- calls as bubbles at the seats with the standing bid in the middle; cards played to the middle, each under
+  its player's name; the trick's taker ringed; points taken by each team running in the top bar
+  (`rtTricks`: a trick's taker is the next trick's leader, the last trick's side is read off the final points);
+- desktop: a side list of every call and trick; controls start / back / play-pause / next / end, arrow keys,
+  space, Esc; the private card review moved to a button at the end of one's own hands;
+- layouts for desktop, phone, short phone and a phone held sideways, 6 and 8 players.
+
+Checked by script at 1280x860, 390x800, 360x640 and 844x390 for both table sizes: all 48 / 64 cards on screen
+at the deal, no seat off-screen or overlapping another; text on the bars, name plates and lists measured in
+the six themes; the felt text looked at in each theme.
+
+Lesson kept for next time: a clean-up of old rules left one stray `}` in style.css, which silently dropped the
+`.card` rule after it (every card face on the site would have gone blank). Caught on the theme screenshots
+before upload. The scratch checks now include a bracket-balance check of style.css.

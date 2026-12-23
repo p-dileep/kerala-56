@@ -469,35 +469,96 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 .review h3 { margin: 0 0 4px; font-size: .9rem; font-weight: 600; opacity: .75; }
 .review p { margin: 3px 0; }
 .review .grade { font-size: .88em; opacity: .75; white-space: nowrap; }
-/* the replay: a head line (hand, date, contract), the whole auction as a running line, then the trick and the hands */
-.rp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; } .rp-head h2 { margin: 0; }
-.rp-head .rp-contract { margin-left: auto; font-weight: 700; } .rp-head .rp-contract .who.t0 { color: var(--teamA-dk); } .rp-head .rp-contract .who.t1 { color: var(--teamB-dk); }
-.rp-calls { font-size: .9rem; list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 0; }
-.rp-calls li:not(:last-child)::after { content: '·'; margin: 0 .5em; opacity: .45; }
-.rp-calls li.now { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-.rp-end { margin: 8px 0 2px; } .rp-tag { font-style: normal; font-weight: 400; font-size: .78em; opacity: .65; }
-.modal-card .replay-ctl #rpPlay { min-width: 104px; }
+/* ---- Hand replay: a table seen from above, every hand face up (showReplay in app.js) ---- */
+#replay { position: fixed; inset: 0; z-index: 55; display: grid; grid-template-rows: auto 1fr auto; background-color: var(--kayal-deep); color: var(--mist); isolation: isolate; }
+#replay::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg); }   /* the theme's backdrop, over a solid base so nothing behind shows through */
+#replay.hidden { display: none; }
+.rt-bar { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; padding: 10px 16px; background: var(--kayal-deep); border-bottom: 1px solid rgba(var(--mist-rgb), .14); }
+.rt-title { display: flex; align-items: baseline; gap: 10px; } .rt-title b { font-size: 1.15rem; } .rt-title span { font-size: .85rem; opacity: .85; }
+.rt-contract { font-size: 1rem; } .rt-contract b { font-size: 1.1rem; }
+.rt-bar .suit.black, .rt-log .suit.black, .rt-said .suit.black { color: inherit; } .rt-bar .suit.red, .rt-log .suit.red { color: #FF9AA5; }
+.rt-score { margin-left: auto; display: flex; gap: 16px; font-size: .95rem; } .rt-score b { font-size: 1.2rem; font-variant-numeric: tabular-nums; margin-left: 4px; }
+.rt-score i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--teamA); } .rt-score .t1 i { background: var(--teamB); }
+.rt-body { display: grid; grid-template-columns: 1fr 250px; min-height: 0; }
+.rt-arena { position: relative; min-height: 0; overflow: hidden; --cw: clamp(28px, 2.7vw, 40px); }
+.rt-mat { position: absolute; inset: 17% 20%; border-radius: 50%; background: var(--mat-bg); box-shadow: var(--mat-edge); }
+.rt-seat { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 5px; z-index: 2; }
+.rt-name { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 7px; border-radius: 12px; border: 2px solid var(--teamA); background: color-mix(in srgb, var(--teamA) 18%, rgb(var(--panel-rgb))); white-space: nowrap; line-height: 1.15; }
+.rt-seat.t1 .rt-name { border-color: var(--teamB); background: color-mix(in srgb, var(--teamB) 18%, rgb(var(--panel-rgb))); }
+.rt-name .av { margin: 0; width: 1.9em; height: 1.9em; } .rt-name b { display: block; font-size: .95rem; color: var(--teamA-lt); } .rt-seat.t1 .rt-name b { color: var(--teamB-lt); }
+.rt-name small { display: block; font-size: .72rem; color: var(--mist); opacity: .9; }
+.rt-seat.turn .rt-name { box-shadow: 0 0 0 3px rgba(var(--mist-rgb), .55); } .rt-seat.won .rt-name { box-shadow: 0 0 0 3px var(--kasavu); }
+ /* a hand: every card whole, side by side. Top and bottom seats in one row, the side seats in two rows of four. */
+.rt-hand { display: grid; grid-template-columns: repeat(8, var(--cw)); gap: 3px; min-height: calc(var(--cw) * 1.42); justify-content: center; }
+.rt-seat.left .rt-hand, .rt-seat.right .rt-hand { grid-template-columns: repeat(4, var(--cw)); }
+.rt-hand .card { box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.rt-seat.top { grid-template-areas: "hand" "name"; } .rt-seat.top .rt-hand { grid-area: hand; } .rt-seat.top .rt-name { grid-area: name; }
+.rt-said { position: absolute; z-index: 3; padding: 3px 10px; border-radius: 999px; background: var(--ivory); color: var(--ink); font-weight: 700; font-size: .9rem; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.rt-said .suit.red { color: #c4161c; } .rt-said.quiet { font-weight: 500; opacity: .8; } .rt-said.now { outline: 3px solid var(--kasavu); opacity: 1; }
+.rt-seat.left .rt-said { left: 100%; top: 4px; margin-left: 8px; } .rt-seat.right .rt-said { right: 100%; top: 4px; margin-right: 8px; }
+.rt-seat.bottom .rt-said { bottom: 100%; margin-bottom: 8px; } .rt-seat.top .rt-said { top: 100%; margin-top: 8px; }
+.rt-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; color: var(--mat-ink); z-index: 1; } .rt-mid.low { top: 69%; z-index: 4; }
+.rt-mid.low .rt-sub { background: rgb(var(--panel-rgb)); color: var(--mist); padding: 3px 12px; border-radius: 999px; font-weight: 600; }
+.rt-bid { font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 800; line-height: 1; } .rt-bid .suit.black { color: var(--mat-black); } .rt-bid .suit.red { color: var(--mat-red); }
+.rt-sub { font-size: .95rem; margin-top: 4px; white-space: nowrap; }
+.rt-played { position: absolute; transform: translate(-50%, -50%); z-index: 3; --cw: clamp(38px, 4.2vw, 58px); } .rt-played .card { box-shadow: 0 3px 10px rgba(0,0,0,.5); }
+.rt-by { display: block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; background: rgb(var(--panel-rgb)); color: var(--teamA-lt); } .rt-by.t1 { color: var(--teamB-lt); }   /* whose card: the name in its team colour, on a dark tab so it reads on any felt */
+.rt-played { display: grid; justify-items: center; }
+.rt-played.new { animation: rtDrop .28s ease-out; } .rt-played.won .card { outline: 3px solid var(--kasavu); outline-offset: 1px; }
+@keyframes rtDrop { from { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
+.rt-end { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; display: grid; gap: 2px; text-align: center; padding: 12px 22px; border-radius: 14px; background: var(--ivory); color: var(--ink); box-shadow: 0 8px 30px rgba(0,0,0,.5); white-space: nowrap; }
+.rt-end b { font-size: 1.25rem; } .rt-end .suit.red { color: #c4161c; }
+.rt-log { overflow: auto; padding: 12px 14px; background: var(--kayal-deep); border-left: 1px solid rgba(var(--mist-rgb), .14); font-size: .88rem; }
+.rt-log h3 { margin: 0 0 6px; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; opacity: .8; } .rt-log ol + h3 { margin-top: 16px; }
+.rt-log ol { margin: 0; padding-left: 1.7em; } .rt-log li { padding: 1.5px 0; } .rt-log li.later { opacity: .5; } .rt-log li.now { font-weight: 700; }
+.rt-log .who.t0 { color: var(--teamA-lt); } .rt-log .who.t1 { color: var(--teamB-lt); }
+.rt-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 14px; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: var(--kayal-deep); border-top: 1px solid rgba(var(--mist-rgb), .14); }
+.rt-where { font-size: .9rem; opacity: .9; } .rt-ctl { display: flex; gap: 8px; align-items: center; } .rt-ctl #rpPlay { min-width: 112px; }
+.rt-acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+@media (max-width: 900px) { .rt-body { grid-template-columns: 1fr; } .rt-log { display: none; } }
+@media (max-width: 700px) {
+  .rt-bar { padding: 8px 10px; gap: 4px 12px; } .rt-title b { font-size: 1rem; } .rt-score { gap: 12px; font-size: .85rem; width: 100%; margin: 0; order: 5; } .rt-bar #rpClose { margin-left: auto; }
+  /* phones: small cards drawn as an index (rank over suit, nothing else) so each one reads; six players get two
+     rows of four, eight players one overlapped row where the index of every card still shows */
+  .rt-arena { --cw: clamp(24px, 7.4vw, 31px); } .rt-arena.p8 { --cw: clamp(22px, 6.9vw, 28px); }
+  .rt-hand, .rt-seat.left .rt-hand, .rt-seat.right .rt-hand { grid-template-columns: repeat(4, var(--cw)); gap: 2px; }
+  .rt-arena.p8 .rt-hand, .rt-arena.p8 .rt-seat.left .rt-hand, .rt-arena.p8 .rt-seat.right .rt-hand { display: flex; gap: 0; padding-left: calc(var(--cw) * .34); min-height: calc(var(--cw) * 1.3); }
+  .rt-arena.p8 .rt-hand .card { margin-left: calc(var(--cw) * -.34); }
+  .rt-hand .card { height: calc(var(--cw) * 1.3); } .rt-hand .card .s2, .rt-hand .card .r2, .rt-hand .card .s3, .rt-hand .card .pt { display: none; }
+  .rt-hand .card .r { left: 7%; top: 5%; font-size: calc(var(--cw) * .5); letter-spacing: -.04em; } .rt-hand .card .s1 { left: 9%; top: 50%; font-size: calc(var(--cw) * .44); }
+  .rt-mat { inset: 20% 14%; }
+  .rt-name { padding: 3px 8px 3px 5px; gap: 6px; border-width: 1.5px; } .rt-name b { font-size: .8rem; } .rt-name small { font-size: .62rem; } .rt-name .av { width: 1.6em; height: 1.6em; font-size: .8em; }
+  .rt-arena.p8 .rt-name .av { display: none; } .rt-arena.p8 .rt-name { padding-left: 8px; }
+  .rt-played { --cw: clamp(30px, 9vw, 40px); } .rt-said { font-size: .78rem; padding: 2px 8px; }
+  .rt-seat.left .rt-said, .rt-seat.right .rt-said { left: auto; right: auto; top: auto; bottom: 100%; margin: 0 0 4px; }   /* above the name, clear of the cards */
+  .rt-arena.p8 .rt-by { display: none; }
+  .rt-mid { z-index: 4; } .rt-sub.note { background: rgb(var(--panel-rgb)); color: var(--mist); padding: 3px 12px; border-radius: 999px; }
+  .rt-foot { grid-template-columns: 1fr; justify-items: center; gap: 6px; padding-top: 8px; } .rt-ctl .btn { min-width: 0; padding-left: 13px; padding-right: 13px; } .rt-ctl #rpPlay { min-width: 96px; }
+  .rt-acts { justify-content: center; } .rt-acts .btn { font-size: .85rem; padding: 6px 12px; }
+  /* a name pill no wider than the hand under it: a long name or its small line wraps, nothing is cut */
+  .rt-name { white-space: normal; max-width: calc(var(--cw) * 5.4); } .rt-name b { overflow-wrap: anywhere; }
+  .rt-by { font-size: .66rem; margin-top: 2px; }
+}
+@media (max-width: 700px) and (max-height: 720px) {   /* a short phone: six players also get the one overlapped row */
+  .rt-hand, .rt-seat.left .rt-hand, .rt-seat.right .rt-hand { display: flex; gap: 0; padding-left: calc(var(--cw) * .34); min-height: calc(var(--cw) * 1.3); }
+  .rt-hand .card { margin-left: calc(var(--cw) * -.34); }
+}
+@media (max-height: 520px) {   /* a phone held sideways: name beside the hand, one-line bars */
+  .rt-bar { padding: 5px 12px; flex-wrap: nowrap; } .rt-foot { padding: 5px 12px; grid-template-columns: auto auto 1fr; } .rt-foot .btn { padding-top: 5px; padding-bottom: 5px; }
+  .rt-arena { --cw: 23px; } .rt-arena.p8 { --cw: 21px; } .rt-mat { inset: 22% 26%; } .rt-arena.p8 .rt-mat { inset: 26% 31%; }
+  .rt-hand, .rt-seat.left .rt-hand, .rt-seat.right .rt-hand, .rt-arena.p8 .rt-hand { display: flex; gap: 0; padding-left: calc(var(--cw) * .36); min-height: 0; } .rt-hand .card { margin-left: calc(var(--cw) * -.36); height: calc(var(--cw) * 1.3); }
+  .rt-hand .card .s2, .rt-hand .card .r2, .rt-hand .card .s3, .rt-hand .card .pt { display: none; } .rt-hand .card .r { left: 7%; top: 5%; font-size: calc(var(--cw) * .5); letter-spacing: -.04em; } .rt-hand .card .s1 { left: 9%; top: 50%; font-size: calc(var(--cw) * .44); }
+  .rt-by { display: none; }
+  .rt-seat, .rt-seat.top { display: flex; align-items: center; gap: 6px; } .rt-seat.right { flex-direction: row-reverse; }
+  .rt-name { padding: 3px 8px 3px 5px; gap: 6px; } .rt-name b { font-size: .8rem; } .rt-name small { font-size: .62rem; } .rt-name .av { display: none; } .rt-name { padding-left: 8px; }
+  .rt-played { --cw: 34px; } .rt-said { font-size: .78rem; padding: 2px 8px; } .rt-seat .rt-said { left: auto; right: auto; top: 100%; bottom: auto; margin: 3px 0 0; } .rt-seat.bottom .rt-said { top: auto; bottom: 100%; margin: 0 0 3px; }
+  .rt-body { grid-template-columns: 1fr; } .rt-log { display: none; }
+}
 .rp-calls .who, .modal-card .mini-trick .who, .modal-card .sub .who { font-weight: 700; }
 .rp-calls .who.t0, .modal-card .mini-trick .who.t0, .modal-card .sub .who.t0 { color: var(--teamA-dk); }
 .rp-calls .who.t1, .modal-card .mini-trick .who.t1, .modal-card .sub .who.t1 { color: var(--teamB-dk); }
 .modal-card .replay-ctl { justify-content: center; align-items: center; margin-top: 6px; }
 .modal-card .replay-ctl .btn { min-width: 44px; }
-/* the six or eight hands: plain rows with the team shown by a bar at the left (no tinted boxes); every card of a
-   hand fits on one line, on a phone the name moves above its cards and the cards size themselves to the width */
-.deal-list.replay { max-height: none; gap: 0; }
-.deal-list.replay .deal-row { grid-template-columns: 118px 1fr; background: none; border-radius: 0; border-left: 4px solid var(--teamA-dk); padding: 5px 0 5px 10px; }
-.deal-list.replay .deal-row.t1 { border-left-color: var(--teamB-dk); }
-.deal-list.replay .deal-row + .deal-row { border-top: 1px solid rgba(0,0,0,.08); }
-.deal-list.replay .deal-row .who { color: var(--ink); overflow-wrap: anywhere; line-height: 1.15; }
-.deal-list.replay .deal-cards { --cw: 34px; gap: 3px; flex-wrap: nowrap; min-height: calc(var(--cw) * 1.4); }
-.rp-auction { margin: 6px 0; font-size: .9rem; } .rp-auction summary { cursor: pointer; font-weight: 600; } .rp-auction .rp-calls { max-height: none; }
-@media (max-width: 560px) {
-  .deal-list.replay .deal-row { grid-template-columns: 1fr; gap: 2px; padding: 4px 0 6px 8px; }
-  .deal-list.replay .deal-row .who { font-size: .85rem; }
-  .deal-list.replay .deal-cards { --cw: calc((100vw - 112px) / 8); }
-  .modal-card .replay-ctl { flex-wrap: nowrap; gap: 6px; } .modal-card .replay-ctl .btn { min-width: 0; padding-left: 12px; padding-right: 12px; }
-  .modal-card .replay-ctl #rpPlay { min-width: 92px; } .modal-card .replay-ctl span { font-size: .8rem; white-space: nowrap; }
-}
 /* ---------------------------------------------------------- cards */
 .card {
   width: var(--cw); height: calc(var(--cw) * 1.42); border-radius: var(--radius-card);

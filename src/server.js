@@ -503,7 +503,8 @@ function autoAct(room, seat) {
     const netCard = NetPlay.NAMES.includes(name) && s.kind === 'bot' && g.phase === 'playing'
       ? (Bot.LEVEL_SEARCH_BOTS.has(name) && (Bot.partnerJackLead(view) || ntLead(view))) || NetPlay.choose(view) : null;
     const P = Bot.paramsFor(room.botStyle, name);
-    P.playSearch = PLAY_SEARCH;   // the rule bots choose their card by play-out (2026-12-23); PLAY_SEARCH=0 goes back to the rules alone
+    P.playSearch = PLAY_SEARCH;
+    P.cutRiskPts = 3; P.cutRiskMax = 0;   // cut firmly when points are on the table (hand #3561)   // the rule bots choose their card by play-out (2026-12-23); PLAY_SEARCH=0 goes back to the rules alone
     // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)
     if (room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat))) {
       P.ntCount = Bot.NT_COUNT_WITH_HUMAN;

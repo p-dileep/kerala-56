@@ -176,3 +176,18 @@ Caveats: a bot's rating here also reflects which humans it happened to sit with 
 on 2026-11-20 carry only the hands under the current name. A clean strength rating needs an all-bot
 round-robin on identical deals (not run yet). Showing bot ratings on the site, or using them in the players'
 rating instead of the flat 1000, is the owner's decision.
+
+## Cutting too low (hand #3561, 2026-12-23)
+
+Buffett, void in hearts, cut a heart trick an opponent was winning (5 points on the table) with the 10 of trumps
+while holding the 9 and the Ace; the next opponent cut over with the other 9 and took 11 points. The old rule always
+cut with the lowest winning trump. Paper: 160 recent logged positions (bot void in the led suit, holds trumps, an
+opponent winning), judged by the solver with all cards known: "cut too low" was the costliest mistake type (12 cases,
+58 points), ahead of "cut, should have discarded" (13 cases, 52 points).
+
+Knobs `cutRiskPts` (0 = off), `cutRiskMax`, `cutRiskJack` in `src/bot.js`: with at least `cutRiskPts` points on the
+table and an opponent still to play who may hold trumps, cut with the lowest trump that at most `cutRiskMax` unseen
+opponent trumps can beat (never a Jack unless `cutRiskJack`). Paper, points given away per position: old 0.70,
+3 / 0 -> 0.61, 3 / 1 -> 0.65. Duplicate self-play, 8000 deals: 3 / 0 -> 0.000 +/- 0.002 chips per hand, 3 / 1 ->
+0.001 +/- 0.003 (level: bots rarely cut over each other). `src/server.js` sets 3 / 0 for the live bots. The neural
+bots (card play through `src/netplay.js`) do not use this rule.

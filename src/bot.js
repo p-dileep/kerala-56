@@ -127,6 +127,9 @@ const DEFAULT_PARAMS = {
   // a tie-break) wins if it beats the rules' card by playSearchMargin chips. sigLowVoid: share of layouts in which a
   // seat that followed its team's winning Jack with a pointless card is given none of that suit (a read, not a
   // certainty). See docs/claude-plans/2026-12-23_bot-conventions-and-ratings.md.
+  // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
+  // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
+  cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
   playSearch: 0, playSearchDeals: 40, playSearchMargin: 0.2, sigLowVoid: 0.3,
   // show the opponents' Jack (user, 2026-12-10): where I would pass, my team opened, a team mate has shown Jacks in
   // 2+ suits or bid NT, and I hold the other Jack of a suit an opponent showed a Jack in: bid that suit at the
@@ -921,7 +924,7 @@ function track(view, P = DEFAULT_PARAMS) {
     const cut = trump && voids[o].has(led) && !voids[o].has(trump) && oppTrumps > 0;
     return follow || cut;
   });
-  return { trump, voids, outside, trumpOutside, oppTrumps, held, canBeat };
+  return { trump, voids, outside, trumpOutside, oppTrumps, oppOutside, held, canBeat };
 }
 
 function lowest(cards) {
@@ -1287,7 +1290,14 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
       if (sure.length && pts(lowest(nonTrump)) >= P.saveDiscardCut) return single.length ? lowest(single).id : sure[0].id;
     }
     if (winningTrumps.length && (trickPts >= P.cutMinPts || last || !partnerWinning)) {
-      const cut = winningTrumps[0];
+      let cut = winningTrumps[0];
+      // cutRisk: opponents still to play may cut over me (hand #3561: Buffett cut a 5-point heart trick with the
+      // 10 of trumps holding the 9, and the next opponent took it with the other 9). With points on the table,
+      // cut with my lowest trump that at most `cutRiskMax` unseen opponent trumps can beat.
+      if (P.cutRiskPts && T && oppsToPlay.some((o) => !T.voids[o].has(trump)) && trickPts >= P.cutRiskPts) {
+        const firm = winningTrumps.find((c) => T.oppOutside(trump, pow(c)) <= P.cutRiskMax && (P.cutRiskJack || c.rank !== 'J'));
+        if (firm) cut = firm;
+      }
       // partner is winning: do not spend the master trump to protect a small trick
       if (!partnerWinning || !isMaster(cut, view) || trickPts >= P.cutOverPartnerMasterPts || last) return cut.id;
     }

@@ -289,7 +289,7 @@ function makeAccounts({ url = '', key = '', file = '', secret = '', reserved = [
   function profile(id) {
     const rec = byId.get(id);
     if (!rec) return null;
-    const ranked = [...byId.values()].filter((r) => r.hands >= NEW_HANDS).sort((a, b) => b.rating - a.rating || b.hands - a.hands || a.id - b.id);
+    const ranked = [...byId.values()].filter((r) => r.hands >= NEW_HANDS && (isBot(rec) || !isBot(r))).sort((a, b) => b.rating - a.rating || b.hands - a.hands || a.id - b.id);
     const at = ranked.indexOf(rec);
     return { ...publicView(rec), since: rec.created_at || null, rank: at < 0 ? null : at + 1, ranked: ranked.length, minHands: NEW_HANDS };
   }

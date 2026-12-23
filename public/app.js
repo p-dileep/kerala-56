@@ -182,12 +182,12 @@
   }
   // Leaderboard (#leaderboard): players with 30+ rated hands ranked by rating; below them the new players,
   // whose rating carries a "?" and no rank. "Active" = seen in the last 30 days (the default view).
-  let board = null, boardActive = true;
+  let board = null, boardActive = true, boardBots = false;   // boardBots: the bots are listed too (off = people only, the default)
   function renderBoard() {
     const back = `<button type="button" class="btn small ghost acct-back" id="acctBack">← ${T('Back to the tables')}</button>`;
     const head = `${back}<h2 class="acct-title">${T('Leaderboard')}</h2>`;
     if (!board) { $('accountPage').innerHTML = `${head}<p class="hint">${T('Loading…')}</p>`; $('acctBack').onclick = leaveAccount; return; }
-    const keep = (r) => !boardActive || r.active || (account && r.id === account.id);
+    const keep = (r) => (boardBots || !r.bot) && (!boardActive || r.active || (account && r.id === account.id));
     const pct = (r) => (r.hands ? Math.round(100 * r.hands_won / r.hands) : 0);
     const rows = (list, prov) => list.map((r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${prov ? '' : i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${avHtml(r)}${esc(r.name)}</button>${r.bot ? ` <span class="botword">${T('Bot')}</span>` : ''}</td><td class="rt">${r.rating}${prov ? '?' : ''}</td><td>${r.hands}</td><td>${pct(r)}%</td>${folCell(r.id, r.bot)}</tr>`).join('');
     const table = (list, prov) => `<table class="board"><thead><tr><th class="rk">${prov ? '' : '#'}</th><th class="nm">${T('Player')}</th><th class="rt">${T('Rating')}</th><th>${T('Hands')}</th><th>${T('Won')}</th>${followsOn && account ? '<th></th>' : ''}</tr></thead><tbody>${rows(list, prov)}</tbody></table>`;
@@ -196,13 +196,15 @@
     const myLine = !account ? '' : mine >= 0 ? T('You are #{0} of {1}.', mine + 1, ranked.length)
       : account.hands < board.minHands ? T('You have played {0} of the {1} hands needed for a rank.', account.hands, board.minHands) : '';
     $('accountPage').innerHTML = `${head}
-      <div class="board-filter"><button type="button" class="btn small${boardActive ? ' primary' : ''}" id="boardAct">${T('Active (last {0} days)', board.activeDays)}</button><button type="button" class="btn small${boardActive ? '' : ' primary'}" id="boardAll">${T('Everyone')}</button></div>
+      <div class="board-filter"><button type="button" class="btn small${boardActive ? ' primary' : ''}" id="boardAct">${T('Active (last {0} days)', board.activeDays)}</button><button type="button" class="btn small${boardActive ? '' : ' primary'}" id="boardAll">${T('Everyone')}</button><span class="board-gap"></span><button type="button" class="btn small${boardBots ? '' : ' primary'}" id="boardPpl">${T('Players')}</button><button type="button" class="btn small${boardBots ? ' primary' : ''}" id="boardBots">${T('With bots')}</button></div>
       ${myLine ? `<p class="board-me">${myLine}</p>` : ''}
       ${ranked.length ? table(ranked, false) : `<p class="hint">${T('No ranked players yet. A player gets a rank after {0} rated hands.', board.minHands)}</p>`}
       ${fresh.length ? `<h3 class="board-sub">${T('New players')}</h3><p class="hint">${T('A rating with a ? is not settled yet: fewer than {0} hands played. These players get a rank after {0} hands.', board.minHands)}</p>${table(fresh, true)}` : ''}`;
     $('acctBack').onclick = leaveAccount;
     $('boardAct').onclick = () => { boardActive = true; renderBoard(); };
     $('boardAll').onclick = () => { boardActive = false; renderBoard(); };
+    $('boardPpl').onclick = () => { boardBots = false; renderBoard(); };
+    $('boardBots').onclick = () => { boardBots = true; renderBoard(); };
   }
   // The same list beside the lobby on wide screens (style.css shows #lobbyBoard from 1000px): the top 10 active
   // ranked players, the signed-in player's own place, and a way into the full page.
@@ -215,18 +217,22 @@
   function renderBoardSide() {
     const el = $('lobbyBoard');
     if (!board) { el.innerHTML = ''; return; }
-    const ranked = board.ranked.filter((r) => r.active || (account && r.id === account.id)), top = ranked.slice(0, 10);
+    const ranked = board.ranked.filter((r) => (boardBots || !r.bot) && (r.active || (account && r.id === account.id))), top = ranked.slice(0, 10);
+    const pct = (r) => (r.hands ? Math.round(100 * r.hands_won / r.hands) : 0);
     const mine = account ? ranked.findIndex((r) => r.id === account.id) : -1;
-    const row = (r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${avHtml(r)}${esc(r.name)}</button></td><td class="rt">${r.rating}</td></tr>`;
+    const row = (r, i) => `<tr${account && r.id === account.id ? ' class="me"' : ''}><td class="rk">${i + 1}</td><td class="nm"><button type="button" class="namebtn" data-prof="${r.id}">${avHtml(r)}${esc(r.name)}</button>${r.bot ? ` <span class="botword">${T('Bot')}</span>` : ''}</td><td class="rt">${r.rating}</td><td class="num">${r.hands}</td><td class="num">${pct(r)}%</td></tr>`;
     const myLine = !account ? T('Sign in to get a rating and a place here.') : mine >= 0 ? T('You are #{0} of {1}.', mine + 1, ranked.length)
       : account.hands < board.minHands ? T('You have played {0} of the {1} hands needed for a rank.', account.hands, board.minHands) : '';
-    const fresh = board.fresh.filter((r) => r.active).length;
+    const fresh = board.fresh.filter((r) => r.active && (boardBots || !r.bot)).length;
     el.innerHTML = `<h2>${T('Leaderboard')}</h2>
-      ${top.length ? `<table class="board"><tbody>${top.map(row).join('')}${mine >= 10 ? row(ranked[mine], mine) : ''}</tbody></table>` : `<p class="hint">${T('No ranked players yet. A player gets a rank after {0} rated hands.', board.minHands)}</p>`}
+      <div class="board-filter side"><button type="button" class="btn small${boardBots ? '' : ' primary'}" id="sidePpl">${T('Players')}</button><button type="button" class="btn small${boardBots ? ' primary' : ''}" id="sideBots">${T('With bots')}</button></div>
+      ${top.length ? `<table class="board"><thead><tr><th class="rk">#</th><th class="nm">${T('Player')}</th><th class="rt">${T('Rating')}</th><th class="num">${T('Hands')}</th><th class="num">${T('Won')}</th></tr></thead><tbody>${top.map(row).join('')}${mine >= 10 ? row(ranked[mine], mine) : ''}</tbody></table>` : `<p class="hint">${T('No ranked players yet. A player gets a rank after {0} rated hands.', board.minHands)}</p>`}
       ${myLine ? `<p class="side-note">${myLine}</p>` : ''}
       ${fresh ? `<p class="hint">${T('{0} new players are not ranked yet (rating shown with a ?).', fresh)}</p>` : ''}
       <button type="button" class="btn small" id="sideBoardBtn">${T('Full leaderboard')}</button>${sideFriends()}`;
     $('sideBoardBtn').onclick = openBoard;
+    $('sidePpl').onclick = () => { boardBots = false; renderBoardSide(); };
+    $('sideBots').onclick = () => { boardBots = true; renderBoardSide(); };
   }
 
   // ---- Follows (src/follows.js; as on lichess: follow anyone, no approval; friends when both follow).

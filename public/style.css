@@ -157,7 +157,7 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 /* wide screens: the leaderboard beside the lobby card */
 .lobby-side { display: none; }
 @media (min-width: 1000px) {
-  #lobby { grid-template-columns: min(460px, 100%) 300px; justify-content: center; align-items: start; column-gap: clamp(40px, 6vw, 96px); }
+  #lobby { grid-template-columns: min(460px, 100%) 410px; justify-content: center; align-items: start; column-gap: clamp(28px, 5vw, 88px); }
   .lobby-side:not(:empty) { display: grid; gap: 12px; align-content: start; position: sticky; top: 0; margin-top: 44px; padding: 18px 18px 16px; border-radius: 16px;
     background: rgba(var(--panel-rgb),.8); border: 1px solid rgba(var(--mist-rgb),.25); }
   .lobby-side h2 { margin: 0; font-size: 1.35rem; color: var(--ivory); }
@@ -172,7 +172,7 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 .lobby-play > .group-label { order: 7; } .lobby-play > .fixed-tables { order: 8; } .lobby-intro > .rules { order: 9; }
 /* wide screens: three columns across the page (what 56 is and the rules | play | leaderboard) */
 @media (min-width: 1180px) {
-  #lobby { grid-template-columns: minmax(270px, 1.1fr) minmax(480px, 2fr) minmax(300px, 1fr); justify-content: stretch; justify-items: stretch; align-content: start; align-items: start;
+  #lobby { grid-template-columns: minmax(250px, 1fr) minmax(460px, 2fr) minmax(390px, 1.25fr); justify-content: stretch; justify-items: stretch; align-content: start; align-items: start;
     column-gap: clamp(28px, 3.2vw, 64px); row-gap: 14px; padding: 20px max(40px, calc((100vw - 1680px) / 2)) 40px; }
   #lobby > .lobby-card { display: contents; }   /* the lobby's card only: the account screen's card keeps its column */
   .lobby-top { grid-column: 1 / -1; margin: 0; }
@@ -1182,3 +1182,16 @@ body.four .mat-info .su-C, body.four .center .su-C { color: var(--mat-green) !im
 
 /* leaderboard: the word after a bot's name */
 .botword { margin-left: 6px; font-size: .72em; letter-spacing: .04em; text-transform: uppercase; opacity: .62; }
+
+/* leaderboard: people / with bots switch; number columns on the home list */
+.board-filter .board-gap { display: inline-block; width: 14px; }
+.board-filter.side { margin: 0 0 8px; }
+#lobbyBoard .board td.num, #lobbyBoard .board th.num { text-align: right; white-space: nowrap; }
+#lobbyBoard .board td.num { font-size: .9rem; opacity: .86; }
+#lobbyBoard .board th, #lobbyBoard .board td { padding-left: 5px; padding-right: 5px; }
+#lobbyBoard .board .rk { min-width: 1.5em; }
+/* the name stays whole on one line beside its picture; only a name of several words may break, at the space */
+#lobbyBoard .board .nm { word-break: normal; overflow-wrap: normal; }
+#lobbyBoard .board .namebtn { display: inline-flex; align-items: center; gap: 7px; text-align: left; overflow-wrap: normal; }
+#lobbyBoard .board .namebtn .av { margin-right: 0; }
+#lobbyBoard .board .botword { display: block; margin: 1px 0 0 33px; }

@@ -432,6 +432,8 @@
     'Won': 'ജയം',
     'New players': 'പുതിയ കളിക്കാർ',
     'Everyone': 'എല്ലാവരും',
+    'With bots': 'ബോട്ടുകളും',
+    'Players': 'കളിക്കാർ',
     'Active (last {0} days)': 'സജീവം (കഴിഞ്ഞ {0} ദിവസം)',
     'You are #{0} of {1}.': '{1} പേരിൽ നിങ്ങൾ #{0}.',
     'You have played {0} of the {1} hands needed for a rank.': 'റാങ്ക് കിട്ടാൻ വേണ്ട {1} കളികളിൽ {0} കളിച്ചു.',

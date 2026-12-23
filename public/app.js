@@ -2228,20 +2228,22 @@
     // the end-of-hand screens are still playing: the log and chat wait so they do not tell the result first
     if (endSeq && g && (g.phase === 'handover' || g.phase === 'matchover')) return;
     // Calls are remembered, not read back: during the auction the rail keeps only the latest round
-    // (one call per seat); once play starts the calls are gone.
+    // (one call per seat), without its passes and with each call marked for its team; once play starts
+    // the calls are gone.
     const lines = g ? g.log : [];
     let calls = 0;
     const kept = [];
     for (let i = lines.length - 1; i >= 0; i--) {
-      if (lines[i].startsWith('Call:') && (g.phase !== 'bidding' || ++calls > N())) continue;
+      if (lines[i].startsWith('Call:') && (g.phase !== 'bidding' || ++calls > N() || / — Pass$/.test(lines[i]))) continue;
       kept.unshift(lines[i]);
     }
     $('log').innerHTML = kept.map((raw) => {
+      const callSeat = /^Call: seat (\d)/.exec(raw);
       const l = raw.replace(/seat (\d)/gi, (_, n) => nameOf(Number(n) - 1)).replace(/Team A/g, rawTeam(0)).replace(/Team B/g, rawTeam(1));
       let m;
       // the engine writes the log in English; lang.js turns each known line into the player's language
       const tr = Lang.fromServer;
-      if ((m = /^Call: (.+?) — (.+)$/.exec(l))) return `<li class="call"><b>${esc(m[1])}</b> ${colourSuits(esc(tr(m[2])))}</li>`;
+      if ((m = /^Call: (.+?) — (.+)$/.exec(l))) return `<li class="call t${callSeat ? (Number(callSeat[1]) - 1) % 2 : 0}"><b>${esc(m[1])}</b> ${colourSuits(esc(tr(m[2])))}</li>`;
       if ((m = /^Trick (\d+): (.+?) takes (.+)$/.exec(l))) return `<li class="trick-line"><span class="n">${m[1]}</span><b>${esc(m[2])}</b> ${esc(tr(m[3]))}</li>`;
       if (/^(Hand \d|Contract)/.test(l)) return `<li class="head">${colourSuits(esc(tr(l)))}</li>`;
       return `<li>${colourSuits(esc(tr(l)))}</li>`;

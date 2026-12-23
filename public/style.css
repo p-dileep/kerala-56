@@ -638,6 +638,10 @@ button.tick { all: unset; cursor: pointer; color: #2e8b57; font-weight: 700; pad
 .log li.head { margin-top: 8px; font-weight: 700; color: var(--ivory); }
 .log li.head:first-child { margin-top: 0; }
 .log li.call, .log li.trick-line { padding-left: 10px; }
+/* a call in the auction list: plain text, with a thin bar in the caller's team colour at the left */
+.log li.call { padding-left: 9px; border-left: 3px solid var(--teamA); margin: 3px 0 3px 2px; line-height: 1.3; }
+.log li.call.t1 { border-left-color: var(--teamB); }
+.log li.call b { color: var(--ivory); }
 .log li b { color: var(--ivory); font-weight: 700; }
 .log li .n { display: inline-block; min-width: 1.6em; opacity: .6; }
 .log .suit.red { color: #F5A3AD; }

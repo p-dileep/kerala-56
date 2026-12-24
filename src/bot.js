@@ -24,7 +24,7 @@ const DEFAULT_PARAMS = {
   // partner holds the bid
   plusMaxValue: 40, plus2Margin: 3, raiseMargin: 5, raiseMaxValue: 36,
   // alternative-suit offer to a partner who holds the bid
-  altMaxValue: 36, altMinLen: 3, altMargin: 0, altGap: 4,
+  altMaxValue: 36, altMinLen: 3, altMargin: 0, altGap: 4, altAgreed: 0,
   // NS signal
   nsMaxValue: 36, nsMargin: 0,
   // partner probed with a second suit: go back to the first suit / call NT
@@ -130,6 +130,10 @@ const DEFAULT_PARAMS = {
   // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
+  discardPts: 0,
+  // discardPts: see choosePlayRules (2 = a forced 9 or Jack). playSearchKeepCut: when the rules cut a trick, the play-out
+  // may change the trump used but not turn the cut into a discard; LOST in self-play (-0.098 +/- 0.023, 300 deals): off
+  playSearchKeepCut: 0,
   playSearch: 0, playSearchTrack: 0, playSearchDeals: 40, playSearchMargin: 0.2, sigLowVoid: 0.3,
   // show the opponents' Jack (user, 2026-12-10): where I would pass, my team opened, a team mate has shown Jacks in
   // 2+ suits or bid NT, and I hold the other Jack of a suit an opponent showed a Jack in: bid that suit at the
@@ -527,7 +531,15 @@ function chooseBid(view, P = DEFAULT_PARAMS) {
     // Offer an alternative suit: when weak in partner's suit but strong elsewhere, call that suit
     // one step up. Partner may pass (accept the shift) or raise their own suit by one on top of it.
     const offered = b.actions.some((a) => a.type === 'bid' && a.seat === seat);
-    if (legal.minBid && !offered && b.high.value < P.altMaxValue) {
+    // altAgreed: the team has settled on partner's suit (two team mates called it, or one answered it with a
+    // Plus): do not pull it to a suit of my own (hand #3655: 35 diamonds over a 34 hearts both partners had bid).
+    // 1 = always; a list of seats = only when one of those seats (human team mates, set by server.js) called the
+    // suit. All-bot self-play with 1: -0.006 +/- 0.003 chips per hand (6000 deals), so the server uses the list.
+    const callers = partnerSuit === 'NT' ? [] : b.actions.filter((a) => E.team(a.seat) === E.team(seat) && a.seat !== seat &&
+      (a.type === 'bid' || a.type === 'plus') && a.suit === partnerSuit);
+    const agreed = P.altAgreed && (Array.isArray(P.altAgreed) ? callers.some((a) => P.altAgreed.includes(a.seat)) : true) &&
+      (new Set(callers.map((a) => a.seat)).size >= 2 || callers.some((a) => a.type === 'plus'));
+    if (legal.minBid && !offered && !agreed && b.high.value < P.altMaxValue) {
       const inPartner = hand.filter((c) => c.suit === partnerSuit);
       const weakHere = partnerSuit === 'NT' || inPartner.length <= 1;
       const partnerEst = partnerSuit === 'NT' ? -99 : estimate(hand, partnerSuit, P);
@@ -1149,6 +1161,13 @@ function searchPlay(view, P, ruleCard, rng = Math.random) {
   const rule = legal.find((c) => c.id === ruleCard), ruleKey = rule ? rule.rank + rule.suit : null;
   const best = kinds.slice().sort((a, b) => sum.get(b.rank + b.suit) - sum.get(a.rank + a.suit))[0];
   const gain = (sum.get(best.rank + best.suit) - (ruleKey ? sum.get(ruleKey) : -Infinity)) / n;
+  if (P.playSearchKeepCut && rule && view.trick.cards.length && view.contract.suit !== 'NT') {
+    const led = view.trick.cards[0].card.suit, tr = view.contract.suit;
+    if (led !== tr && rule.suit === tr && best.suit !== tr) {
+      const bt = kinds.filter((c) => c.suit === tr).sort((a, b) => sum.get(b.rank + b.suit) - sum.get(a.rank + a.suit))[0];
+      return (sum.get(bt.rank + bt.suit) - sum.get(ruleKey)) / n >= P.playSearchMargin ? bt.id : null;
+    }
+  }
   return gain >= P.playSearchMargin ? best.id : null;
 }
 
@@ -1310,7 +1329,14 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
     const keep = pool.filter((c) => !isLink(c));
     if (keep.length) return (partnerSafe ? highestPoints(spare(keep)) : lowest(keep)).id;
   }
-  return (partnerSafe ? highestPoints(spare(pool)) : lowest(pool)).id;
+  const out = partnerSafe ? highestPoints(spare(pool)) : lowest(pool);
+  // discardPts: the trick is going to the opponents (or may): do not hand them a point card when a card worth
+  // fewer points can go instead, a trump that cannot win included (hand #3655: J-spade thrown, K-diamond kept).
+  if (P.discardPts && !partnerSafe && E.POINTS[out.rank] >= P.discardPts) {
+    const few = legal.slice().sort((a, b) => E.POINTS[a.rank] - E.POINTS[b.rank] || (a.suit === trump) - (b.suit === trump) || pow(a) - pow(b))[0];
+    if (E.POINTS[few.rank] < E.POINTS[out.rank]) return few.id;
+  }
+  return out.id;
 }
 
 // Self-raise window: the bot won the bid and may convert it once to 40/48/56. Lay the unseen cards

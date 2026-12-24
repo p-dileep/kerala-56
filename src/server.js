@@ -521,13 +521,14 @@ function autoAct(room, seat) {
     const netCard = NetPlay.NAMES.includes(name) && s.kind === 'bot' && g.phase === 'playing'
       ? (Bot.LEVEL_SEARCH_BOTS.has(name) && (Bot.partnerJackLead(view) || ntLead(view))) || NetPlay.choose(view) : null;
     const P = Bot.paramsFor(room.botStyle, name);
-    P.playSearch = PLAY_SEARCH; P.playSearchTrack = 1;   // play-outs played by bots that follow the cards
+    P.playSearch = PLAY_SEARCH; P.playSearchTrack = 1; P.discardPts = 2;   // play-outs played by bots that follow the cards
     P.cutRiskPts = 3; P.cutRiskMax = 0;   // cut firmly when points are on the table (hand #3561)   // the rule bots choose their card by play-out (2026-12-23); PLAY_SEARCH=0 goes back to the rules alone
     // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)
     if (room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat))) {
       P.ntCount = Bot.NT_COUNT_WITH_HUMAN;
       // a human team mate's new suit called without the Jack is a question, not a contract (probeBack, 2026-12-23)
       P.probeBack = room.seats.map((x, i) => (i !== seat && x.kind === 'human' && E.team(i) === E.team(seat) ? i : -1)).filter((i) => i >= 0);
+      P.altAgreed = P.probeBack;   // and a suit that team mate helped settle is not pulled to my own suit (hand #3655)
       if (Bot.LEVEL_SEARCH_BOTS.has(name) && s.kind === 'bot') { P.levelSearch = 1; P.plus2Len = 1; P.askAnswer = 1; P.oppJackShow = 1; }
     }
     const d = netCard ? { kind: 'play', cardId: netCard } : Bot.decide(view, P);

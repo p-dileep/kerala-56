@@ -235,3 +235,23 @@ less than rules + play-out (0.59 against 0.75 points per position, difference 0.
   the bidding side: level (+0.03 +/- 0.14 chips). Defence with the play-out against defence with rules only: the
   bidding side takes 1.7 +/- 0.9 points fewer. The spread is between deals (it helps in some, costs in others) and
   more repeats of the same 88 deals do not narrow it. No sign that the play-out hurts in NT: left on.
+
+## Hand #3655 (2026-12-24)
+
+The user's team had settled on hearts (partner 29 with the Jack, the user 33, partner Plus 1 = 34 with both Jacks);
+Buffett, holding one heart, called 35 diamonds on J-9-K-K and went down. In the play he threw the J-spade on a trick
+the opponents had already won with the J of trumps, keeping two Kings of trumps that could not win.
+
+- `altAgreed` (bidding, src/bot.js): the "offer an alternative suit" rule is skipped once the team has settled on
+  partner's suit (two team mates called it, or one answered with a Plus). As a blanket rule it costs in all-bot
+  self-play (-0.006 +/- 0.003 chips per hand, 6000 deals), so it takes a list of seats and applies only when one of
+  them called the suit; server.js passes the human team mates (same list as `probeBack`). #3655: pass, 10 of 10.
+- `discardPts` (play): when the trick is not safely ours and the card the rules would throw is worth at least
+  `discardPts` points, throw the legal card worth the fewest points instead, a trump that cannot win included.
+  Survey positions with no card of the led suit (951): 2 saves 0.100 +/- 0.040 points per position, 1 saves
+  0.007 +/- 0.042. Duplicate self-play with 2: +0.022 +/- 0.028 chips per hand (300 deals). On for live bots at 2.
+- `playSearchKeepCut` (the play-out may not turn a cut chosen by the rules into a discard): +0.056 +/- 0.042 on the
+  survey but -0.098 +/- 0.023 chips per hand in self-play (300 deals). Left off.
+- Not a mistake on review: at trick 2 Buffett discarded instead of cutting and the user cut with the 9 behind him;
+  the team won the trick either way. And by the J-spade the 35 was already gone: the opponents had 21 points in hand
+  and on the table and the next opponent held only point cards to add.

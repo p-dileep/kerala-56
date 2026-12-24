@@ -522,7 +522,9 @@ function autoAct(room, seat) {
     const netCard = NetPlay.NAMES.includes(name) && s.kind === 'bot' && g.phase === 'playing'
       ? (Bot.LEVEL_SEARCH_BOTS.has(name) && (Bot.partnerJackLead(view) || ntLead(view))) || NetPlay.choose(view) : null;
     const P = Bot.paramsFor(room.botStyle, name);
-    P.playSearch = PLAY_SEARCH; P.playSearchTrack = 1; P.discardPts = 2;   // play-outs played by bots that follow the cards
+    // a call that takes the contract out of a team mate's suit is played out against leaving it there first (hand #3655)
+    P.bidCheck = 1; P.bidCheckDeals = 48; P.bidCheckMargin = 0.3;
+    P.playSearch = PLAY_SEARCH; P.playSearchTrack = 1; P.discardPts = 2; P.noBlunder = 1;   // play-outs played by bots that follow the cards
     P.cutRiskPts = 3; P.cutRiskMax = 0;   // cut firmly when points are on the table (hand #3561)   // the rule bots choose their card by play-out (2026-12-23); PLAY_SEARCH=0 goes back to the rules alone
     // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)
     if (room.seats.some((x, i) => i !== seat && x.kind === 'human' && E.team(i) === E.team(seat))) {

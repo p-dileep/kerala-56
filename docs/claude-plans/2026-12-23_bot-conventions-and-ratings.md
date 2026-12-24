@@ -267,7 +267,7 @@ Duplicate self-play (rule bots): 1 with 24 layouts +0.006 +/- 0.005 (3000 deals)
 1 with 48 layouts: +0.003 +/- 0.002 (9000); 1 with 48 layouts and margin 0.3: +0.005 +/- 0.003 (9000).
 #3655 (35 diamonds over 34 hearts): passes in 13 of 30 runs at margin 0, 26 of 30 at margin 0.3; the layouts know
 the partner's two heart Jacks but not what the human's jump to 33 hearts held, so they rate hearts lower than it was.
-Not switched on for the live bots yet (waiting for the collaborator's word); 1 / 48 / 0.3 is the setting tested.
+On for all live bots at 1 / 48 / 0.3 since 2026-12-24 (src/server.js).
 With `altAgreed`, which is live, this hand is a pass every time.
 
 ## Play-out back to leads only (2026-12-24)
@@ -283,3 +283,32 @@ trick 2 shows the first: the rules cut, the play-out changed it to a discard in 
 - `cutBareJack` (cut with the Jack when the low trump would leave it alone, opponent winning, other Jack unseen):
   survey -0.049 +/- 0.031 points per position on the 451 cutting positions, self-play -0.002 +/- 0.003 chips per hand
   (8000 deals). Not supported by either test: in the code, off.
+
+## Blunder audit and guard (hand #3725, 2026-12-24)
+
+The user led the Jack of trumps in his 40; Chinnu, holding the other Jack and the Ace, put the Jack on it, and the
+bare Ace then lost to the opponents' 9. Replayed: the rules play the Ace 8 times of 8; the every-card play-out (live
+on the site that day, already taken back to leads only) plays the Jack about 1 time in 8.
+
+Audit (scratch script, logged hands, no solver): every bot turn that is not a lead, checked for plays no player
+would make. Blunders found:
+
+| | every-card play-out, 8,800 turns | rules + leads-only play-out, 20,000 turns |
+|---|---|---|
+| 9 or Jack given to a trick the opponents hold | 90 | 0 |
+| void, opponents hold 3+ points, a winning trump not used | 17 | 0 |
+| last to play, 3+ points left to the opponents | 5 | 0 |
+| last to play, trumped a team mate's winning trick | 4 | 0 |
+| Jack on a team mate's winning Jack, no 9 behind it | 25 | 8 |
+
+So the complaints of 2026-12-24 came from the every-card play-out, not from the rules.
+
+`blunder(view, cardId)` in src/bot.js names these plays; with `noBlunder` (on for live bots) the play-out may never
+pick one, and a Jack of trumps on a team mate's winning Jack is swapped for the best card below it. Two rule flaws
+fixed on the way: `answerJackLead` no longer answers a team mate's Jack with the Jack, and the last player wins a
+trick with a card that is not a later sure winner when it has one. After: all five rows are 0 for both set-ups, save
+side-suit Jacks banked on a team mate's Jack (5 in 20,000, left as they are: a side suit may be cut next round).
+Duplicate self-play, 8000 deals: +0.001 chips per hand. Test: `test/blunder.js`.
+#3725 replayed with the user's plan (Jack, then a low heart): Chinnu plays the Ace, wins the second round with the
+Jack and leads her spade to Buffett's shown Jack in 3 runs of 4 (the fourth cashes the J-diamond first); 40 made in
+3 of 4.

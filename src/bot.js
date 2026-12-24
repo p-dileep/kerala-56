@@ -132,6 +132,7 @@ const DEFAULT_PARAMS = {
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
   discardPts: 0, cutBareJack: 0,
+  noBlunder: 0,   // 1: see blunder(): the play-out may not pick a blunder, and a wasted Jack is swapped
   // discardPts: see choosePlayRules (2 = a forced 9 or Jack). playSearchKeepCut: when the rules cut a trick, the play-out
   // may change the trump used but not turn the cut into a discard; LOST in self-play (-0.098 +/- 0.023, 300 deals): off
   playSearchKeepCut: 0,
@@ -1194,11 +1195,41 @@ function searchPlay(view, P, ruleCard, rng = Math.random) {
   return gain >= P.playSearchMargin ? best.id : null;
 }
 
+// Plays no player would make, judged from the table and the hand alone. `blunder` names the first one a card
+// commits (or null). With `noBlunder` the play-out may not pick such a card, and a wasted Jack is swapped.
+//  jack-under-jack: my Jack of trumps (or of the led suit at NT) on a team mate's winning Jack, with another card of
+//    the suit to play and no 9 behind it (hand #3725: J-heart on J-heart, the Ace left bare for the opponents' 9)
+//  points-to-them: a 9 or Jack given to a trick the opponents hold, when a legal card gives fewer points
+//  left-to-them: last to play, 3+ points on the table, a legal card wins and mine does not
+//  trumped-partner: last to play, a team mate winning, a trump spent though a plain card could go
+//  no-cut: void in the led suit, the opponents hold 3+ points, a trump of mine wins and I throw a plain card
+function blunder(view, cardId) {
+  const tc = view.trick.cards;
+  if (!tc.length) return null;
+  const seat = view.mySeat, trump = view.contract.suit === 'NT' ? null : view.contract.suit, N = view.players || 6;
+  const legal = view.hand.filter((c) => view.legal.cards.includes(c.id)), card = legal.find((c) => c.id === cardId);
+  if (!card || legal.length < 2) return null;
+  const led = tc[0].card.suit, w = tc[E.winningIndex(tc, trump || 'NT')], mine = E.team(w.seat) === E.team(seat);
+  const wins = (c) => { const t = [...tc, { seat, card: c }]; return E.winningIndex(t, trump || 'NT') === t.length - 1; };
+  const last = tc.length === N - 1, follows = legal.some((c) => c.suit === led), pts = tc.reduce((n, x) => n + E.POINTS[x.card.rank], 0);
+  if (mine && card.rank === 'J' && card.suit === led && (led === trump || !trump) && w.card.rank === 'J' && w.card.suit === led &&
+      legal.some((c) => c.suit === led && c.rank !== 'J') && !legal.some((c) => c.suit === led && c.rank === '9')) return 'jack-under-jack';
+  if (!mine && !wins(card) && E.POINTS[card.rank] >= 2 && legal.some((c) => E.POINTS[c.rank] < E.POINTS[card.rank])) return 'points-to-them';
+  if (last && !mine && pts >= 3 && !wins(card) && legal.some(wins)) return 'left-to-them';
+  if (last && mine && !follows && trump && card.suit === trump && led !== trump && legal.some((c) => c.suit !== trump)) return 'trumped-partner';
+  if (!last && !mine && !follows && trump && led !== trump && pts >= 3 && card.suit !== trump && legal.some((c) => c.suit === trump && wins(c))) return 'no-cut';
+  return null;
+}
 function choosePlay(view, P = DEFAULT_PARAMS) {
   // playSearch: the rules pick a card, then (1: when leading, 2: on every card) the play-out may overrule it
-  const ruleCard = choosePlayRules(view, P);
+  let ruleCard = choosePlayRules(view, P);
+  if (P.noBlunder && blunder(view, ruleCard) === 'jack-under-jack') {
+    const led = view.trick.cards[0].card.suit;
+    ruleCard = highestPoints(view.hand.filter((c) => view.legal.cards.includes(c.id) && c.suit === led && c.rank !== 'J')).id;
+  }
   if (!P.playSearch || !P.playSearchDeals || (P.playSearch < 2 && view.trick.cards.length)) return ruleCard;
-  return searchPlay(view, P, ruleCard) || ruleCard;
+  const pick = searchPlay(view, P, ruleCard) || ruleCard;
+  return P.noBlunder && pick !== ruleCard && blunder(view, pick) ? ruleCard : pick;
 }
 function choosePlayRules(view, P = DEFAULT_PARAMS) {
   const legalIds = new Set(view.legal.cards);
@@ -1299,7 +1330,7 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
     // partner's card is not safe: cover it with a card no opponent still to play can beat
     if (partnerWinning && !partnerSafe) {
       // the partner led trump into the Jack I showed in the auction: that lead is meant for this Jack
-      if (P.answerJackLead && trump && led === trump && E.team(cards[0].seat) === myTeam &&
+      if (P.answerJackLead && trump && led === trump && E.team(cards[0].seat) === myTeam && winCard.rank !== 'J' &&
           inferFacts(view).must[seat].includes(`J${trump}`)) {
         const jack = legal.find((c) => c.rank === 'J' && safeWin(c));
         if (jack) return jack.id;
@@ -1311,7 +1342,7 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
     }
     if (!partnerWinning && winners.length) {
       const sure = winners.filter(safeWin).sort((a, b) => pow(a) - pow(b));
-      if (sure.length) return (last ? highestPoints(sure) : sure[0]).id;
+      if (sure.length) return (last ? highestPoints(P.noBlunder ? spare(sure) : sure) : sure[0]).id;
       if (trickPts >= P.fightMinPts) return winners.sort((a, b) => pow(b) - pow(a))[0].id;
     }
     return lowest(legal).id;
@@ -1407,4 +1438,4 @@ const NT_COUNT_WITH_HUMAN = 2;
 // bots that search every suit and NT for 40/48/56 when a team mate is human (user, 2026-12-10)
 const LEVEL_SEARCH_BOTS = new Set(['Jalaja', 'Keaton']);
 const NT_PLAN = { ntPlanDeals: 0, ntPlanNodes: 2000 };   // planner off: level in self-play (2026-12-10)
-module.exports = { NT_PLAN, ntPlanLead, ntPlanFollow, partnerJackLead, LEVEL_SEARCH_BOTS, NT_COUNT_WITH_HUMAN, ntSureTricks, decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };
+module.exports = { blunder, NT_PLAN, ntPlanLead, ntPlanFollow, partnerJackLead, LEVEL_SEARCH_BOTS, NT_COUNT_WITH_HUMAN, ntSureTricks, decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };

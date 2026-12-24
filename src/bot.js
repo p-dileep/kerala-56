@@ -25,6 +25,7 @@ const DEFAULT_PARAMS = {
   plusMaxValue: 40, plus2Margin: 3, raiseMargin: 5, raiseMaxValue: 36,
   // alternative-suit offer to a partner who holds the bid
   altMaxValue: 36, altMinLen: 3, altMargin: 0, altGap: 4, altAgreed: 0,
+  bidCheck: 0, bidCheckDeals: 24, bidCheckMargin: 0,
   // NS signal
   nsMaxValue: 36, nsMargin: 0,
   // partner probed with a second suit: go back to the first suit / call NT
@@ -130,7 +131,7 @@ const DEFAULT_PARAMS = {
   // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
-  discardPts: 0,
+  discardPts: 0, cutBareJack: 0,
   // discardPts: see choosePlayRules (2 = a forced 9 or Jack). playSearchKeepCut: when the rules cut a trick, the play-out
   // may change the trump used but not turn the cut into a discard; LOST in self-play (-0.098 +/- 0.023, 300 deals): off
   playSearchKeepCut: 0,
@@ -301,7 +302,29 @@ function oppJackBid(view, P) {
   return null;
 }
 
+// bidCheck: before a bot takes the contract away from a team mate's suit into another suit, it lays the unseen
+// cards out as the auction describes them (the same layouts for both contracts), plays each contract out, and keeps
+// its call only when the new contract is worth at least `bidCheckMargin` chips more than leaving the team mate in.
+// 1 = any other suit, 2 = only a suit the team has not called before. Hand #3655 (35 diamonds over 34 hearts).
+const chipsAt = (pts, value) => { const st = value >= 56 ? 5 : value >= 48 ? 3 : value >= 40 ? 2 : 1; return pts >= value ? st : -(st + 1); };
+function seededRng(seed) { let x = seed >>> 0 || 1; return () => ((x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296); }
+function bidCheckFails(view, P, a) {
+  const b = view.bidding, seat = view.mySeat, high = b.high;
+  if (!high || high.seat === seat || E.team(high.seat) !== E.team(seat) || high.suit === 'NT' || !high.suit) return false;
+  if (a.type !== 'bid' || a.suit === 'NT' || a.suit === high.suit || a.value >= 40) return false;
+  if (P.bidCheck === 2 && b.actions.some((x) => E.team(x.seat) === E.team(seat) && (x.type === 'bid' || x.type === 'plus') && x.suit === a.suit)) return false;
+  const SP = { ...P, simDeals: P.bidCheckDeals, simNet: null }, seed = 1 + Math.floor(Math.random() * 1e9);
+  const mine = simRun(view, a.suit, SP, seededRng(seed), seat), theirs = simRun(view, high.suit, SP, seededRng(seed), high.seat);
+  if (!mine || !theirs || mine.length < 8 || theirs.length < 8) return false;
+  const ev = (xs, v) => xs.reduce((t, p) => t + chipsAt(p, v), 0) / xs.length;
+  return ev(mine, a.value) < ev(theirs, high.value) + P.bidCheckMargin;
+}
 function chooseBid(view, P = DEFAULT_PARAMS) {
+  const a = chooseBidRules(view, P);
+  if (P.bidCheck && P.bidCheckDeals && view.legal.bid.pass && bidCheckFails(view, P, a)) return { type: 'pass' };
+  return a;
+}
+function chooseBidRules(view, P = DEFAULT_PARAMS) {
   const legal = view.legal.bid;
   const hand = view.hand;
   const b = view.bidding;
@@ -1318,6 +1341,14 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
         const firm = winningTrumps.find((c) => T.oppOutside(trump, pow(c)) <= P.cutRiskMax && (P.cutRiskJack || c.rank !== 'J'));
         if (firm) cut = firm;
       }
+      // cutBareJack: cutting with my low trump would leave the Jack of trumps alone in my hand, where an opponent's
+      // lead of the other Jack takes it (3 points lost, reported by players 2026-12-24). With the other Jack still
+      // unseen and not shown by a team mate, cut with the Jack and keep the low one.
+      if (P.cutBareJack && T && !partnerWinning && cut.rank !== 'J' && trumps.length === 2 && trumps.some((c) => c.rank === 'J') &&
+          winningTrumps.some((c) => c.rank === 'J') && T.oppOutside(trump, pow(cut)) > 0 &&
+          (view.played || []).concat(cards).filter((x) => x.card.suit === trump && x.card.rank === 'J').length === 0 &&
+          !T.held.some((hs, p) => E.team(p) === myTeam && p !== seat && hs.includes('J' + trump)))
+        cut = winningTrumps.find((c) => c.rank === 'J');
       // partner is winning: do not spend the master trump to protect a small trick
       if (!partnerWinning || !isMaster(cut, view) || trickPts >= P.cutOverPartnerMasterPts || last) return cut.id;
     }

@@ -255,3 +255,31 @@ the opponents had already won with the J of trumps, keeping two Kings of trumps 
 - Not a mistake on review: at trick 2 Buffett discarded instead of cutting and the user cut with the 9 behind him;
   the team won the trick either way. And by the J-spade the 35 was already gone: the opponents had 21 points in hand
   and on the table and the next opponent held only point cards to add.
+
+## Bid check (2026-12-24)
+
+Asked by the user: bots should weigh a call, not just follow a rule. `bidCheck` (src/bot.js, `bidCheckFails`): when the
+rules produce a bid below 40 in a suit other than the one a team mate holds the bid in, the bot lays out the unseen
+cards as the auction describes them (`bidCheckDeals` layouts, the same ones for both contracts), plays "my suit at my
+value, me declaring" and "the team mate's suit at its value, the team mate declaring", scores both in chips, and
+passes unless its own call is worth `bidCheckMargin` chips more. 2 = check only suits the team has not called.
+Duplicate self-play (rule bots): 1 with 24 layouts +0.006 +/- 0.005 (3000 deals); 2: +0.004 +/- 0.004 (3000);
+1 with 48 layouts: +0.003 +/- 0.002 (9000); 1 with 48 layouts and margin 0.3: +0.005 +/- 0.003 (9000).
+#3655 (35 diamonds over 34 hearts): passes in 13 of 30 runs at margin 0, 26 of 30 at margin 0.3; the layouts know
+the partner's two heart Jacks but not what the human's jump to 33 hearts held, so they rate hearts lower than it was.
+Not switched on for the live bots yet (waiting for the collaborator's word); 1 / 48 / 0.3 is the setting tested.
+With `altAgreed`, which is live, this hand is a pass every time.
+
+## Play-out back to leads only (2026-12-24)
+
+Players reported, the day the every-card play-out went live, that bots stopped cutting when a cut was needed (threw a
+side card instead) and cut low leaving the Jack of trumps alone, later lost under an opponent's Jack lead. Hand #3655
+trick 2 shows the first: the rules cut, the play-out changed it to a discard in half the runs.
+- Survey, all 2,397 positions: leads-only against every-card play-out -0.035 +/- 0.040 points per position (level);
+  cutting positions (451): rules 0.94, leads-only 0.93, every-card 1.00 points given away. Self-play had favoured
+  every card (+0.13 against +0.045 chips per hand on 2026-12-23), but that is bots against bots.
+- Decision: `PLAY_SEARCH` default 1 in src/server.js: the play-out weighs leads only; following, cutting and
+  discards are the rules again (with `cutRiskPts` and `discardPts`). `PLAY_SEARCH=2` brings every card back.
+- `cutBareJack` (cut with the Jack when the low trump would leave it alone, opponent winning, other Jack unseen):
+  survey -0.049 +/- 0.031 points per position on the 451 cutting positions, self-play -0.002 +/- 0.003 chips per hand
+  (8000 deals). Not supported by either test: in the code, off.

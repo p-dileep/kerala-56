@@ -38,7 +38,8 @@ const BOT_NAMES = ['Kuttan', 'Ammini', 'Pappan', 'Chinnu', 'Unni', 'Kunjamma', '
 // Card choice by play-out on sampled layouts for every bot that plays by the rules (bot.js playSearch: 0 off, 1 leads,
 // 2 every card). On since 2026-12-23 at the collaborator's request: +0.13 chips a hand against the rules alone in
 // duplicate play (docs/claude-plans/2026-12-23_bot-conventions-and-ratings.md). Set PLAY_SEARCH=0 to switch it off.
-const PLAY_SEARCH = ['0', '1', '2'].includes(process.env.PLAY_SEARCH) ? Number(process.env.PLAY_SEARCH) : 2;
+// 2026-12-24: leads only by default; with every card, players saw bots discard where a cut was needed. PLAY_SEARCH=2 restores it.
+const PLAY_SEARCH = ['0','1','2'].includes(process.env.PLAY_SEARCH) ? Number(process.env.PLAY_SEARCH) : 1;
 // Neural-net bots (card play by src/netplay.js, 6 players only). A 6-player match always gets at least one.
 const PICK_ONLY = NetPlay.NAMES;
 const pickRandom = (a) => a[crypto.randomInt(a.length)];

@@ -131,7 +131,7 @@ const DEFAULT_PARAMS = {
   // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
-  discardPts: 0, cutBareJack: 0,
+  discardPts: 0, cutBareJack: 0, loneJackLead: 0,
   noBlunder: 0,   // 1: see blunder(): the play-out may not pick a blunder, and a wasted Jack is swapped
   // discardPts: see choosePlayRules (2 = a forced 9 or Jack). playSearchKeepCut: when the rules cut a trick, the play-out
   // may change the trump used but not turn the cut into a discard; LOST in self-play (-0.098 +/- 0.023, 300 deals): off
@@ -1254,6 +1254,10 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
   if (P.ntPlanDeals && !trump && bidding) { const pl = cards.length ? (P.ntPlanFollow ? ntPlanFollow(view, P) : null) : ntPlanLead(view, P); if (pl) return pl; }
   if (cards.length === 0) {
     const trumps = legal.filter((c) => c.suit === trump);
+    // loneJackLead: my only trump is the Jack and the other Jack has not been played. Whoever leads that one first
+    // draws mine and wins it (3 points and the strongest card lost); led now, mine cannot be beaten (hand #3837).
+    if (P.loneJackLead && trump && trumps.length === 1 && trumps[0].rank === 'J' &&
+        !(view.played || []).some((x) => x.card.suit === trump && x.card.rank === 'J')) return trumps[0].id;
     // keep the partners' trumps for cutting when a further draw would not make my side cards good
     const holdTrumps = bidding && trumps.length && P.drawCheck && T && trump && sideNeedsCut(legal, view, T, trump, partners);
     if (bidding && trumps.length && !holdTrumps) {
@@ -1391,6 +1395,10 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
     const keep = pool.filter((c) => !isLink(c));
     if (keep.length) return (partnerSafe ? highestPoints(spare(keep)) : lowest(keep)).id;
   }
+  // Only trumps left and a plain suit led: whatever I play takes the trick from my team mate, so the trump's own
+  // points are mine either way and a high trump is better kept (hand #3837: 9 of trumps spent on a team mate's
+  // winning Jack; the lowest trump made the contract).
+  if (P.noBlunder && trump && !nonTrump.length && cards[0].card.suit !== trump && partnerSafe) return lowest(legal).id;
   const out = partnerSafe ? highestPoints(spare(pool)) : lowest(pool);
   // discardPts: the trick is going to the opponents (or may): do not hand them a point card when a card worth
   // fewer points can go instead, a trump that cannot win included (hand #3655: J-spade thrown, K-diamond kept).

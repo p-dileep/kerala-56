@@ -312,3 +312,24 @@ Duplicate self-play, 8000 deals: +0.001 chips per hand. Test: `test/blunder.js`.
 #3725 replayed with the user's plan (Jack, then a low heart): Chinnu plays the Ace, wins the second round with the
 Jack and leads her spade to Buffett's shown Jack in 3 runs of 4 (the fourth cashes the J-diamond first); 40 made in
 3 of 4.
+
+## Hand #3837 (2026-12-25)
+
+Kuttan's 33 diamonds (J-9-A-10-K-Q of trumps) went down with 26. Solver, all cards known, at the moments the user
+raised:
+- Trick 3 was the losing card. A team mate's J-spade held the trick, Kuttan had only trumps left and played the 9
+  (the "give the most points to a safe trick" line, applied to a card that takes the trick itself): 31 points at
+  best from there; the K or Q of trumps: 36, contract made. Fixed under `noBlunder`: only trumps in hand and a plain
+  suit led onto a team mate's safe winner -> the lowest trump. Self-play 8000 deals: 0.000 +/- 0.001.
+- Trick 2, defender Pappan holding the bare Jack of trumps led the J-heart: level with leading the trump Jack on this
+  deal (32 either way), but the user's point stands in general (a bare trump Jack is drawn by the other Jack and
+  lost). Today's bot (play-out on leads) leads the trump Jack there in 7 runs of 8.
+- Trick 7, Kuttan A-K of trumps against Unni's 9-10: both leads lose both tricks (the 9 beats the Ace): 26 either way.
+- The bid: 196 of 200 layouts from Kuttan's seat make 33; the deal makes 36 with the right card at trick 3. The
+  aggressive style calls it, medium and defensive pass.
+
+Lone Jack of trumps (user, 2026-12-25: it must not be dragged out): `loneJackLead` (on lead with the Jack as the only
+trump and the other Jack not yet played: lead it) and `cutBareJack` (see above) are on for the live bots. Duplicate
+self-play, 8000 deals each: lead rule -0.002 +/- 0.003 chips per hand; both rules -0.005 +/- 0.003. #3837 trick 2:
+Pappan leads the Jack of trumps, 8 of 8. Switched on at the user's word; the bot-against-bot numbers are level to
+slightly negative, so watch live results.

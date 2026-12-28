@@ -133,7 +133,7 @@ const DEFAULT_PARAMS = {
   // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
-  discardPts: 0, cutBareJack: 0, loneJackLead: 0, drawToJack: 0, drawToJackOpp: 12, drawToJackSide: 0,
+  discardPts: 0, cutBareJack: 0, loneJackLead: 0, safeUnseen: 0, takeControl: 0, takeControlUnseen: 3, drawToJack: 0, drawToJackOpp: 12, drawToJackSide: 0,
   noBlunder: 0,   // 1: see blunder(): the play-out may not pick a blunder, and a wasted Jack is swapped
   // discardPts: see choosePlayRules (2 = a forced 9 or Jack). playSearchKeepCut: when the rules cut a trick, the play-out
   // may change the trump used but not turn the cut into a discard; LOST in self-play (-0.098 +/- 0.023, 300 deals): off
@@ -1360,7 +1360,11 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
   const safeWin = T
     ? (c) => !T.canBeat(c, led, oppsToPlay)
     : (c) => last || (c.suit === trump ? isMaster(c, view) : (isMaster(c, view) && !trump));
-  const partnerSafe = partnerWinning && (T
+  // safeUnseen: a team mate's plain-suit winner is not called safe when at most `safeUnseen` cards of the led suit
+  // are still unseen and an opponent who may hold trumps plays after me: that opponent is probably out of the suit
+  const thinSuit = P.safeUnseen && T && trump && led !== trump && winCard.suit !== trump && T.outside(led) <= P.safeUnseen &&
+    oppsToPlay.some((o) => !T.voids[o].has(trump));
+  const partnerSafe = partnerWinning && !thinSuit && (T
     ? !T.canBeat(winCard, led, oppsToPlay)
     : (last || (winCard.suit === trump ? isMaster(winCard, view) : isMaster(winCard, view) && winCard.suit === led)));
 
@@ -1390,6 +1394,19 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
       if (trickPts >= P.fightMinPts) return winners.sort((a, b) => pow(b) - pow(a))[0].id;
     }
     return lowest(legal).id;
+  }
+  // takeControl: bidding side, none of the led suit, a team mate holds the trick with a plain card and opponents
+  // still play after me. With `takeControl` or more trumps, the top trump among them, I cut with my lowest trump
+  // that no unseen opponent trump beats: nobody can cut over the trick, and I have the lead to draw trumps and
+  // then cash the side Jacks as at no-trump (hand #4091: 9 of trumps on a partner's J-spade; the bot threw its
+  // J-heart there and the next opponent could cut).
+  if (P.takeControl && T && trump && bidding && led !== trump && partnerWinning && winCard.suit !== trump && oppsToPlay.length &&
+      oppsToPlay.some((o) => !T.voids[o].has(trump))) {
+    const tr = legal.filter((c) => c.suit === trump).sort((a, b) => pow(a) - pow(b));
+    const firm = tr.find((c) => T.oppOutside(trump, pow(c)) === 0 && c.rank !== 'J');   // never a Jack: those draw trumps next
+    // an over-cut is a real threat only when the led suit is nearly gone: few cards of it are still unseen
+    const unseenLed = T.outside(led);
+    if (tr.length >= P.takeControl && tr.some((c) => isMaster(c, view)) && firm && unseenLed <= P.takeControlUnseen && trickPts >= 3) return firm.id;
   }
 
   // ---- void in led suit

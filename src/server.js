@@ -530,6 +530,7 @@ function autoAct(room, seat) {
     if (PLAY_SEARCH && g.phase === 'playing' && g.contract && g.contract.suit === 'NT' && E.team(seat) === g.contract.team) {
       P.playSearch = 2; P.playSearchDeals = 80;
     }
+    P.takeControl = 4;   // long strong trumps: cut a team mate's plain winner firmly to stop an over-cut and take the lead (hand #4091)
     P.loneJackLead = 1; P.cutBareJack = 1;   // the Jack of trumps is not left alone to be drawn out (user, 2026-12-25)   // play-outs played by bots that follow the cards
     P.cutRiskPts = 3; P.cutRiskMax = 0;   // cut firmly when points are on the table (hand #3561)   // the rule bots choose their card by play-out (2026-12-23); PLAY_SEARCH=0 goes back to the rules alone
     // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)

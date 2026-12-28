@@ -53,3 +53,13 @@ trick"; it did not see that the next opponent was out of spades), then drew trum
 - `safeUnseen` (a team mate's plain winner is not "safe" when the led suit is nearly gone): 3 -> -0.012 +/- 0.003,
   2 -> -0.002 +/- 0.002. Off.
 - Drawing trumps: after the cut the bot leads J, J, 10, K of trumps and then the J-heart, as the user did.
+
+## Cutting each other's suits after an NS call (user, 2026-12-28)
+
+"When a team mate has said NS we cut each other's suits and do not exhaust trumps; when team mates hold Jacks we draw
+trumps and play it like no-trump." The second half was already there (`drawCheck`, `sideNeedsCut`). For the first,
+the play tracking already took an NS call as a void (a lead for the cut came only after the trump draw).
+`cutHold` (src/bot.js): bidding side on lead, a team mate who may still hold trumps is out of a side suit I hold ->
+no trump draw; the existing "lead that suit low for the cut" follows. 1 = voids called with NS, 2 = voids seen in
+the play as well. Duplicate self-play 8000 deals: 1 -> 0.000 (bots seldom say NS), 2 -> -0.003 +/- 0.002. On for
+live bots at 1. Test: `test/cut_hold.js`.

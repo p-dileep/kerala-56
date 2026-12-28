@@ -133,7 +133,7 @@ const DEFAULT_PARAMS = {
   // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
-  discardPts: 0, cutBareJack: 0, loneJackLead: 0, safeUnseen: 0, takeControl: 0, takeControlUnseen: 3, drawToJack: 0, drawToJackOpp: 12, drawToJackSide: 0,
+  discardPts: 0, cutBareJack: 0, loneJackLead: 0, cutHold: 0, safeUnseen: 0, takeControl: 0, takeControlUnseen: 3, drawToJack: 0, drawToJackOpp: 12, drawToJackSide: 0,
   noBlunder: 0,   // 1: see blunder(): the play-out may not pick a blunder, and a wasted Jack is swapped
   // discardPts: see choosePlayRules (2 = a forced 9 or Jack). playSearchKeepCut: when the rules cut a trick, the play-out
   // may change the trump used but not turn the cut into a discard; LOST in self-play (-0.098 +/- 0.023, 300 deals): off
@@ -1291,7 +1291,12 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
     if (P.loneJackLead && trump && trumps.length === 1 && trumps[0].rank === 'J' &&
         !(view.played || []).some((x) => x.card.suit === trump && x.card.rank === 'J')) return trumps[0].id;
     // keep the partners' trumps for cutting when a further draw would not make my side cards good
-    const holdTrumps = bidding && trumps.length && P.drawCheck && T && trump && sideNeedsCut(legal, view, T, trump, partners);
+    // cutHold: a team mate is out of a side suit I hold (said NS in it, or showed out in the play) and may still
+    // have trumps: do not draw trumps, keep them for cutting each other's suits (user, 2026-12-28). 1 = voids
+    // called with NS only, 2 = voids seen in the play too.
+    const mateCuts = P.cutHold && T && trump && partners.some((p) => !T.voids[p].has(trump) && legal.some((c) => c.suit !== trump &&
+      (P.cutHold >= 2 ? T.voids[p].has(c.suit) : view.bidding.actions.some((a) => a.type === 'ns' && a.seat === p && a.ns === c.suit))));
+    const holdTrumps = bidding && trumps.length && T && trump && (mateCuts || (P.drawCheck && sideNeedsCut(legal, view, T, trump, partners)));
     if (bidding && trumps.length && !holdTrumps) {
       const top = trumps.slice().sort((a, b) => pow(b) - pow(a))[0];
       if (isMaster(top, view)) {

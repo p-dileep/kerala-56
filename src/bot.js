@@ -94,6 +94,7 @@ const DEFAULT_PARAMS = {
   // the lead can reach (the opener leads first; a seat with the lead passes it to a winner holder with a low
   // card in that suit). If the opponents lead first, every suit must be stopped (both top cards ours).
   // ntTricks40/48/56 sure tricks -> bid that level in NT. 0 = off.
+  ntCalledLead: 0,
   ntCount: 0, ntTricks40: 6, ntTricks48: 7, ntTricks56: 8,
   // (user, 2026-12-18, hand #3133) ntSafeEntry: a team mate is reached only through a top card whose equal is also
   // ours (a lone Jack loses to an opponent's equal Jack played earlier). ntReveal: before an NT call below 40,
@@ -122,6 +123,7 @@ const DEFAULT_PARAMS = {
   // calls are read this way. Bots do not ask like this themselves, so among bots alone 1 loses a little (3000 duplicate
   // deals: -0.010 +/- 0.003 chips a hand); server.js gives a bot the seats of its human team mates.
   probeBack: 0, probeGap: 0, probeWeigh: 1,
+  jackAsk: 0, jackAskMax: 38,   // see chooseBidRules: answer a human team mate's Jack-showing call with my own unshown Jack
   // playSearch: choose the card by playing sampled layouts out instead of by the rules alone (0 = off, 1 = when
   // leading, 2 = every card). playSearchDeals layouts that fit the auction and the play so far; each legal card is
   // played and the hand finished by the rule bot for all seats; the best average result (contract chips, points as
@@ -131,7 +133,7 @@ const DEFAULT_PARAMS = {
   // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
-  discardPts: 0, cutBareJack: 0, loneJackLead: 0,
+  discardPts: 0, cutBareJack: 0, loneJackLead: 0, drawToJack: 0, drawToJackOpp: 12, drawToJackSide: 0,
   noBlunder: 0,   // 1: see blunder(): the play-out may not pick a blunder, and a wasted Jack is swapped
   // discardPts: see choosePlayRules (2 = a forced 9 or Jack). playSearchKeepCut: when the rules cut a trick, the play-out
   // may change the trump used but not turn the cut into a discard; LOST in self-play (-0.098 +/- 0.023, 300 deals): off
@@ -322,6 +324,7 @@ function bidCheckFails(view, P, a) {
 }
 function chooseBid(view, P = DEFAULT_PARAMS) {
   const a = chooseBidRules(view, P);
+  if (a.told) return { type: a.type, value: a.value, suit: a.suit };
   if (P.bidCheck && P.bidCheckDeals && view.legal.bid.pass && bidCheckFails(view, P, a)) return { type: 'pass' };
   return a;
 }
@@ -459,6 +462,33 @@ function chooseBidRules(view, P = DEFAULT_PARAMS) {
     // on a second suit to ask for information. If everyone passes they play the weak suit, so answer
     // once: go back to the first suit when we can support it, otherwise call no-trump when strong.
     const hb = b.high.seat;
+    // jackAsk (a list of seats, the human team mates, set by server.js): the team has settled on a suit Y and one of
+    // those seats then calls another suit X with its Jack. That is not a wish to play X: it shows a second Jack and
+    // asks who holds the others, looking for no-trump (hand #4088: diamonds settled, 32 hearts with the Jack, and
+    // the team held Jacks in all four suits). Answer by calling a suit whose Jack I hold and the team has not shown,
+    // at the minimum; the asker then places the contract. With nothing to show the older rules below go back to Y.
+    // Only when our side leads the first trick: the answers tell the opponents where the Jacks are too, and with
+    // the lead in their hands they could use that against us (user, 2026-12-28).
+    if (Array.isArray(P.jackAsk) && E.team(b.opener) === E.team(seat) && legal.minBid && legal.minBid <= P.jackAskMax && !b.high.ns && partnerSuit !== 'NT') {
+      const mine = b.actions.filter((a) => E.team(a.seat) === E.team(seat) && (a.type === 'bid' || a.type === 'plus') && a.suit && a.suit !== 'NT');
+      const count = {}; let plus = null;
+      for (const a of mine) { (count[a.suit] = count[a.suit] || new Set()).add(a.seat); if (a.type === 'plus') plus = a.suit; }
+      const settled = plus || Object.keys(count).find((su) => count[su].size >= 2);
+      const ask = [...mine].reverse().find((a) => P.jackAsk.includes(a.seat));
+      const shown = new Set(mine.filter((a) => a.hasJack).map((a) => a.suit));
+      if (settled && ask && ask.hasJack && ask.suit !== settled && mine.indexOf(ask) > mine.findIndex((a) => a.suit === settled) &&
+          mine.slice(mine.indexOf(ask) + 1).every((a) => a.hasJack && a.suit !== settled)) {
+        const tell = E.SUITS.filter((su) => !shown.has(su) && legal.suits.includes(su) && hand.some((c) => c.suit === su && c.rank === 'J'))
+          .sort((x, y) => hand.filter((c) => c.suit === y && c.rank === 'J').length - hand.filter((c) => c.suit === x && c.rank === 'J').length ||
+            hand.filter((c) => c.suit === y).length - hand.filter((c) => c.suit === x).length)[0];
+        if (tell && !b.actions.slice(b.actions.indexOf(ask) + 1).some((a) => a.seat === ask.seat && a.type === 'pass'))
+          return { type: 'bid', value: legal.minBid, suit: tell, told: true };   // told: an answer, not a contract (no bidCheck)   // told: an answer, not a contract (no bidCheck)
+        // the asker has had a turn since and passed: do not leave the team in an answer suit, go back to Y
+        const askerPassed = b.actions.slice(b.actions.indexOf(ask) + 1).some((a) => a.seat === ask.seat && a.type === 'pass');
+        if (hb !== ask.seat && askerPassed && legal.suits.includes(settled)) return { type: 'bid', value: legal.minBid, suit: settled, told: true };
+        if (hb !== ask.seat) return { type: 'pass' };   // a team mate has answered and I have nothing to add: the asker decides
+      }
+    }
     // probeBack (see DEFAULT_PARAMS): the high bidder called a new suit X WITHOUT the Jack while our team already had
     // another suit in the auction. That is a question ("who can cut X?"), not a wish to play X. It is answered here,
     // ahead of the older go-back rule below, so that a hand with none of X says so.
@@ -708,7 +738,9 @@ function ntSureTricks(view, P = DEFAULT_PARAMS) {
     for (const su of E.SUITS) {
       if (!win[su].length) continue;
       // I know my low cards; a partner's low cards are unknown
-      const canLead = win[su].some((x) => reach.has(x)) || (reach.has(me) && view.hand.some((c) => c.suit === su));
+      // ntCalledLead: a team mate who called a suit in the auction holds cards in it and can lead it
+      const canLead = win[su].some((x) => reach.has(x)) || (reach.has(me) && view.hand.some((c) => c.suit === su)) ||
+        (P.ntCalledLead && view.bidding.actions.some((a) => reach.has(a.seat) && (a.type === 'bid' || a.type === 'plus') && a.suit === su));
       // ntSafeEntry: a lone top card (its equal unaccounted) is no way in: an opponent playing the equal card earlier wins
       if (canLead) for (const x of win[su]) if (!reach.has(x) && (!P.ntSafeEntry || safe[su].has(x))) { reach.add(x); grew = true; }
     }
@@ -1271,6 +1303,14 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
         if (partnerJack) return lowest(trumps).id;
         return top.id;
       }
+      // drawToJack: a team mate showed the Jack of trumps and still holds it, the opponents may still hold trumps and
+      // fewer than `drawToJack` trumps have been played: lead my lowest trump into that Jack. One round takes
+      // trumps out of the opponents' hands before our side-suit Jacks are led into a cut (hand #4088).
+      if (P.drawToJack && T && T.oppTrumps > 0 && T.oppTrumps <= P.drawToJackOpp && !opps.every((o) => T.voids[o].has(trump)) &&
+          (P.drawToJackSide ? legal.some((c) => c.suit !== trump && c.rank === 'J') : true) &&
+          (view.played || []).filter((x) => x.card.suit === trump).length < P.drawToJack &&
+          partners.some((p) => inferFacts(view).must[p].includes(`J${trump}`)) &&
+          !(view.played || []).some((x) => x.card.suit === trump && x.card.rank === 'J' && E.team(x.seat) === myTeam)) return lowest(trumps).id;
       // Draw trumps: we hold at least as many as the opponents can still have, so lead a low one
       // and pull theirs before they can cut our winners (our higher trumps stay for later).
       if (T && trumps.length >= P.drawMinTrumps) {

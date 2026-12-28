@@ -525,6 +525,11 @@ function autoAct(room, seat) {
     // a call that takes the contract out of a team mate's suit is played out against leaving it there first (hand #3655)
     P.bidCheck = 1; P.bidCheckDeals = 48; P.bidCheckMargin = 0.3;
     P.playSearch = PLAY_SEARCH; P.playSearchTrack = 1; P.discardPts = 2; P.noBlunder = 1;
+    // no-trump, bidding side: every card is weighed by play-out on 80 layouts, behind the blunder guard. On the 88
+    // logged no-trump deals: 76% of contracts made against 68% with leads only (docs 2026-12-28).
+    if (PLAY_SEARCH && g.phase === 'playing' && g.contract && g.contract.suit === 'NT' && E.team(seat) === g.contract.team) {
+      P.playSearch = 2; P.playSearchDeals = 80;
+    }
     P.loneJackLead = 1; P.cutBareJack = 1;   // the Jack of trumps is not left alone to be drawn out (user, 2026-12-25)   // play-outs played by bots that follow the cards
     P.cutRiskPts = 3; P.cutRiskMax = 0;   // cut firmly when points are on the table (hand #3561)   // the rule bots choose their card by play-out (2026-12-23); PLAY_SEARCH=0 goes back to the rules alone
     // the no-trump trick count is for bots playing with a human team mate (user, 2026-12-06)
@@ -532,7 +537,7 @@ function autoAct(room, seat) {
       P.ntCount = Bot.NT_COUNT_WITH_HUMAN;
       // a human team mate's new suit called without the Jack is a question, not a contract (probeBack, 2026-12-23)
       P.probeBack = room.seats.map((x, i) => (i !== seat && x.kind === 'human' && E.team(i) === E.team(seat) ? i : -1)).filter((i) => i >= 0);
-      P.altAgreed = P.probeBack;   // and a suit that team mate helped settle is not pulled to my own suit (hand #3655)
+      P.altAgreed = P.probeBack; P.jackAsk = P.probeBack; P.ntCalledLead = 1;   // and a suit that team mate helped settle is not pulled to my own suit (hand #3655)
       if (Bot.LEVEL_SEARCH_BOTS.has(name) && s.kind === 'bot') { P.levelSearch = 1; P.plus2Len = 1; P.askAnswer = 1; P.oppJackShow = 1; }
     }
     const d = netCard ? { kind: 'play', cardId: netCard } : Bot.decide(view, P);

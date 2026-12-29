@@ -270,8 +270,9 @@ function levelSearchBid(view, P) {
   return pick && { type: 'bid', value: pick.value, suit: pick.suit };
 }
 
-// A team mate led a suit in which I showed a Jack in the auction (trump or no trump): that lead is meant for my
-// Jack. Play it when it still wins the trick (no opponent Jack of that suit already on it, no trump cut yet).
+// A team mate led a side suit (or any suit at no-trump; never trumps) in which I showed a Jack: that lead is meant for my
+// Jack. Play it when it still wins the trick (no opponent Jack of that suit already on it, no trump cut yet), unless
+// a team mate's card already holds the trick and no opponent can have a higher one in the suit (hand #4271).
 // Used on top of the neural card play for LEVEL_SEARCH_BOTS (server.js); returns a card id or null.
 function partnerJackLead(view) {
   const cards = view.trick && view.trick.cards;
@@ -279,9 +280,11 @@ function partnerJackLead(view) {
   const seat = view.mySeat, lead = cards[0], X = lead.card.suit;
   if (lead.seat === seat || E.team(lead.seat) !== E.team(seat)) return null;
   const trump = view.contract.suit === 'NT' ? null : view.contract.suit;
-  if (trump && X !== trump && cards.some((c) => c.card.suit === trump)) return null;
+  if (X === trump || cards.some((c) => c.card.suit === trump)) return null;
   if (cards.some((c) => c.card.suit === X && c.card.rank === 'J')) return null;
   if (!inferFacts(view).must[seat].includes('J' + X)) return null;
+  const w = cards[E.winningIndex(cards, trump || 'NT')];
+  if (E.team(w.seat) === E.team(seat) && track(view).oppOutside(X, pow(w.card)) === 0) return null;
   const jack = view.hand.find((c) => c.suit === X && c.rank === 'J' && view.legal.cards.includes(c.id));
   return jack ? jack.id : null;
 }

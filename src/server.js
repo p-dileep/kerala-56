@@ -31,7 +31,15 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || '';
 const LOCAL_HAND_LOG = process.env.HAND_LOG === 'off' ? '' :
   process.env.HAND_LOG || (SUPABASE_URL ? '' : path.join(__dirname, '..', 'data', 'local_hands.jsonl'));
 // "<site>@<commit>": both sites log to the same Supabase table, the prefix says which one the hand came from
-const COMMIT = process.env.GAME_VERSION || process.env.RENDER_GIT_COMMIT || null;
+// The commit comes from git at startup, so any restart labels the hands correctly; GAME_VERSION (set by the
+// deploy scripts) goes stale after a pull and restart by hand, and is used only when git cannot answer.
+const gitCommit = () => {
+  try {
+    return require('child_process').execFileSync('git', ['-c', 'safe.directory=*', 'rev-parse', 'HEAD'],
+      { cwd: __dirname, encoding: 'utf8', timeout: 5000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+  } catch { return null; }
+};
+const COMMIT = process.env.RENDER_GIT_COMMIT || gitCommit() || process.env.GAME_VERSION || null;
 const GAME_VERSION = COMMIT && `${process.env.RENDER ? 'render' : 'play56.in'}@${COMMIT}`;
 
 const BOT_NAMES = ['Kuttan', 'Ammini', 'Pappan', 'Chinnu', 'Unni', 'Kunjamma', 'Navratilova', 'Buffett', 'Chamberlain', 'Eisenhower'];

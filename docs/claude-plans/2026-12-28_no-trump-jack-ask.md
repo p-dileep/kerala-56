@@ -90,3 +90,28 @@ Both asked for by the user after hearing the test results; both cost a little ag
 - Showing Jacks: `showJacksMax` 32, `showJacksSlack` 2, `showLevelJacks` 99 (no level jump) for bots with a human
   team mate (src/server.js); the existing rule already needs our side to have opened. Self-play as a blanket rule:
   -0.024 +/- 0.008 chips per hand (6000 deals), -0.026 +/- 0.009 with the NT count on both sides.
+
+## Hand #4343: the suit goes back to the declarer (2026-12-30)
+
+The user's 48 no-trump made 45. Solver: all 56 were there after his first three leads (J-club, J-heart, a low
+diamond to Buffett's Jack); Buffett's switch to the 10-club at trick 4 left 46 at best. The third hand got the lead
+with four winners and a loser and no way back, and the declarer's J-diamond and J-spade never took a trick.
+- `ntReturn` (src/bot.js `ntReturnLead`): no-trump, bidding side, on lead after winning a trick in a suit a team
+  mate led with a low card -> my highest card of that suit goes back. 1 = only when the declarer led it, 2 = any
+  team mate. The play-out does not overrule it.
+- 88 logged NT deals, 873 hands, bidding side against today's play: 1 -> contracts made 76.6% against 72.3%,
+  +0.32 +/- 0.17 chips per NT hand, +1.8 +/- 1.0 points; 2 -> 73.5%, +0.06 +/- 0.12 chips. Live at 1.
+  Test: `test/nt_return.js`.
+
+## Hand #4362: trumping over a team mate's trump (2026-12-30)
+
+The user cut the opening J-heart with the K of trumps; Buffett, also out of hearts and not last to play, put the 10
+of trumps on it (the "a team mate's trick is not safe, take it with a trump" line). Solver: 56 before, 50 after.
+The contract (33) was then lost at trick 2 by the user's own 9 of trumps under an Ace, with the Jack in hand
+(50 -> 28): the opponents' bare Jack took the trick.
+- `noOverTrump` (src/bot.js): a team mate holds the trick with a trump, a plain suit was led and I have a plain card
+  -> no trump of mine on top. 1 = always, 2 = except with a trump no opponent can beat. Duplicate self-play, 8000
+  deals: 1 -> +0.006 +/- 0.002 chips per hand, 2 -> +0.002 +/- 0.001. User: the over-cut is needed when the team
+  mate's cut is weak and the suit is on its second round or later. 3 = that exception: 0.000 (it then acts on
+  first-round cuts only, which bots hardly ever meet). 4 = the exception only with a trump of mine no unseen
+  opponent trump beats: +0.002 +/- 0.001. Live at 4.

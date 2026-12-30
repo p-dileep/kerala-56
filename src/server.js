@@ -538,6 +538,8 @@ function autoAct(room, seat) {
     if (PLAY_SEARCH && g.phase === 'playing' && g.contract && g.contract.suit === 'NT' && E.team(seat) === g.contract.team) {
       P.playSearch = 2; P.playSearchDeals = 80;
     }
+    P.noOverTrump = 4;   // a team mate's winning trump is not trumped over, unless that cut is weak, the suit is on its second round and my trump cannot be beaten (hand #4362)
+    P.ntReturn = 1;      // no-trump: the suit the declarer led low to me goes back to him (hand #4343)
     P.trumpFirst = 2;    // bidding side: a trump no one can beat is led before a side-suit Jack (user, 2026-12-30)
     P.cutHold = 1;       // a team mate said NS in a suit I hold: keep the trumps for cutting, do not draw them
     P.takeControl = 4;   // long strong trumps: cut a team mate's plain winner firmly to stop an over-cut and take the lead (hand #4091)

@@ -133,7 +133,7 @@ const DEFAULT_PARAMS = {
   // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
-  trumpFirst: 0,
+  trumpFirst: 0, noOverTrump: 0,
   discardPts: 0, cutBareJack: 0, loneJackLead: 0, cutHold: 0, safeUnseen: 0, takeControl: 0, takeControlUnseen: 3, drawToJack: 0, drawToJackOpp: 12, drawToJackSide: 0,
   noBlunder: 0,   // 1: see blunder(): the play-out may not pick a blunder, and a wasted Jack is swapped
   // discardPts: see choosePlayRules (2 = a forced 9 or Jack). playSearchKeepCut: when the rules cut a trick, the play-out
@@ -152,7 +152,7 @@ const DEFAULT_PARAMS = {
   // no-trump card play for the bidding side (1 = on): with no sure winner of my own, lead low into a suit
   // where a partner holds the shown master (passes them the lead); when discarding, keep my last low card of
   // such a suit (the link to that partner)
-  ntPlay: 1,
+  ntPlay: 1, ntReturn: 0,
   // going back to the team's suit after a probe: skip the Monte Carlo check when the team holds both Jacks
   // there (mine plus the ones partners showed in the auction); 1 = on. Hand #920: Ponnappan (JS) passed
   // Dileep's 32H probe after both had shown JS; spades made 42, hearts 29 for the bots
@@ -1262,6 +1262,21 @@ function blunder(view, cardId) {
 //  - a card that is a named blunder (`blunder`) is replaced by the rule bot's card
 // Net cards against the live rule bot, duplicate, 1200 deals: +0.141 +/- 0.020 chips per hand as it was,
 // +0.120 +/- 0.020 with this guard: the guard costs a little against bots and removes the plays people object to.
+// ntReturn: no-trump, bidding side, on lead. I won the last trick in a suit a team mate led with a low card (1: only
+// when that team mate is the declarer, 2: any team mate): that lead put me in to play the suit back, so I lead my
+// highest card of it (hand #4343: the declarer led a low diamond to Buffett's Jack, Buffett switched to a club, the
+// lead stuck in the third hand and the declarer's two Jacks never took a trick). The play-out does not overrule
+// it: its layouts cannot know why the declarer wanted the suit back.
+function ntReturnLead(view, P) {
+  if (!P.ntReturn || view.trick.cards.length || view.contract.suit !== 'NT' || E.team(view.mySeat) !== view.contract.team) return null;
+  const N = view.players || 6, seat = view.mySeat, pl = view.played || [];
+  const lastNo = pl.length ? pl[pl.length - 1].trick : -1, lt = pl.filter((x) => x.trick === lastNo);
+  if (lt.length !== N || lt[0].seat === seat || E.team(lt[0].seat) !== E.team(seat)) return null;
+  if (P.ntReturn < 2 && lt[0].seat !== view.contract.seat) return null;
+  if (lt[0].card.rank === 'J' || lt[E.winningIndex(lt, 'NT')].seat !== seat) return null;
+  const back = view.hand.filter((c) => view.legal.cards.includes(c.id) && c.suit === lt[0].card.suit).sort((a, b) => pow(b) - pow(a))[0];
+  return back ? back.id : null;
+}
 // trumpFirst: about to lead a side-suit Jack while holding a trump no one can beat, and the opponents may still
 // hold trumps: lead that trump first. It takes trumps out of their hands, and the side Jack is then safer from a
 // cut (user, 2026-12-30). Returns the trump to lead instead, or null.
@@ -1296,6 +1311,7 @@ function choosePlay(view, P = DEFAULT_PARAMS) {
     const led = view.trick.cards[0].card.suit;
     ruleCard = highestPoints(view.hand.filter((c) => view.legal.cards.includes(c.id) && c.suit === led && c.rank !== 'J')).id;
   }
+  if (ruleCard === ntReturnLead(view, P)) return ruleCard;
   if (!P.playSearch || !P.playSearchDeals || (P.playSearch < 2 && view.trick.cards.length)) return trumpBeforeJack(view, ruleCard, P) || ruleCard;
   let pick = searchPlay(view, P, ruleCard) || ruleCard;
   if (P.noBlunder && pick !== ruleCard && blunder(view, pick)) pick = ruleCard;
@@ -1372,6 +1388,7 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
       if (forCut.length) return lowest(forCut).id;
     }
     if (masters.length && !T) return masters[0].id;
+    { const back = ntReturnLead(view, P); if (back) return back; }
     // No trump: pass the lead to a partner's master with a low card of that suit
     if (P.ntPlay && !trump && bidding) {
       const ps = partnerMasterSuits(view);
@@ -1467,7 +1484,19 @@ function choosePlayRules(view, P = DEFAULT_PARAMS) {
       const single = nonTrump.filter((c) => pts(c) <= P.voidDiscardMaxPts && view.hand.filter((x) => x.suit === c.suit).length === 1);
       if (sure.length && pts(lowest(nonTrump)) >= P.saveDiscardCut) return single.length ? lowest(single).id : sure[0].id;
     }
-    if (winningTrumps.length && (trickPts >= P.cutMinPts || last || !partnerWinning)) {
+    // noOverTrump: a team mate already holds the trick with a trump. Mine on top spends a second trump on the
+    // same trick and takes the lead away from the hand that planned the cut (hand #4362: Buffett put the 10 of
+    // trumps on his partner's King). Throw a plain card instead, unless my trump is one no opponent can beat.
+    // 3 (user): the over-cut stays when the team mate's cut is weak and the suit is on its second round or later,
+    // when more players are out of it: an unseen opponent trump beats the team mate's card, an opponent who may
+    // hold trumps plays after me, and the led suit was already played in an earlier trick.
+    // 4: as 3, and only with a trump of mine that no unseen opponent trump beats (an over-cut that can itself be cut
+    // over gains nothing).
+    const weakCut = P.noOverTrump >= 3 && T && (P.noOverTrump === 3 || winningTrumps.some((c) => T.oppOutside(trump, pow(c)) === 0)) && T.oppOutside(trump, pow(winCard)) > 0 && oppsToPlay.some((o) => !T.voids[o].has(trump)) &&
+      (view.played || []).some((x) => x.card.suit === led && x.trick < view.played[view.played.length - 1].trick);   // an earlier trick
+    const overTrump = P.noOverTrump && partnerWinning && led !== trump && winCard.suit === trump && nonTrump.length && !weakCut &&
+      !(P.noOverTrump === 2 && winningTrumps.some((c) => T && T.oppOutside(trump, pow(c)) === 0));
+    if (winningTrumps.length && !overTrump && (trickPts >= P.cutMinPts || last || !partnerWinning)) {
       let cut = winningTrumps[0];
       // cutRisk: opponents still to play may cut over me (hand #3561: Buffett cut a 5-point heart trick with the
       // 10 of trumps holding the 9, and the next opponent took it with the other 9). With points on the table,

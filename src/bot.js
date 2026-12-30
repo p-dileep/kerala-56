@@ -1255,6 +1255,22 @@ function blunder(view, cardId) {
   if (!last && !mine && !follows && trump && led !== trump && pts >= 3 && card.suit !== trump && legal.some((c) => c.suit === trump && wins(c))) return 'no-cut';
   return null;
 }
+// The neural bots choose their card with the net (src/netplay.js). netGuard puts the firm rules on top of that card
+// (hand #4307: the net led a side Jack while holding the bare Jack of trumps, and the next heart was cut):
+//  - on lead with the Jack as my only trump and the other Jack not yet played: lead it (`loneJackLead`)
+//  - a card that is a named blunder (`blunder`) is replaced by the rule bot's card
+// Net cards against the live rule bot, duplicate, 1200 deals: +0.141 +/- 0.020 chips per hand as it was,
+// +0.120 +/- 0.020 with this guard: the guard costs a little against bots and removes the plays people object to.
+function netGuard(view, cardId, P = DEFAULT_PARAMS) {
+  const trump = view.contract.suit === 'NT' ? null : view.contract.suit;
+  const legal = view.hand.filter((c) => view.legal.cards.includes(c.id));
+  if (P.loneJackLead && trump && !view.trick.cards.length) {
+    const tr = legal.filter((c) => c.suit === trump);
+    if (tr.length === 1 && tr[0].rank === 'J' && !(view.played || []).some((x) => x.card.suit === trump && x.card.rank === 'J')) return tr[0].id;
+  }
+  if (P.noBlunder && blunder(view, cardId)) return choosePlay(view, { ...P, playSearch: 0 });
+  return cardId;
+}
 function choosePlay(view, P = DEFAULT_PARAMS) {
   // playSearch: the rules pick a card, then (1: when leading, 2: on every card) the play-out may overrule it
   let ruleCard = choosePlayRules(view, P);
@@ -1511,4 +1527,4 @@ const NT_COUNT_WITH_HUMAN = 2;
 // bots that search every suit and NT for 40/48/56 when a team mate is human (user, 2026-12-10)
 const LEVEL_SEARCH_BOTS = new Set(['Jalaja', 'Keaton']);
 const NT_PLAN = { ntPlanDeals: 0, ntPlanNodes: 2000 };   // planner off: level in self-play (2026-12-10)
-module.exports = { blunder, NT_PLAN, ntPlanLead, ntPlanFollow, partnerJackLead, LEVEL_SEARCH_BOTS, NT_COUNT_WITH_HUMAN, ntSureTricks, decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };
+module.exports = { blunder, netGuard, NT_PLAN, ntPlanLead, ntPlanFollow, partnerJackLead, LEVEL_SEARCH_BOTS, NT_COUNT_WITH_HUMAN, ntSureTricks, decide, botView, estimate, chooseBid, choosePlay, track, inferFacts, dealUnseen, simPoints, simRun, evAt, DEFAULT_PARAMS, STYLES, BOT_PERSONALITY, HUMAN_TUNED, HUMAN_TUNED_BOTS, SELF_PLAY_TUNED, paramsFor };

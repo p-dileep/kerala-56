@@ -63,3 +63,17 @@ the play tracking already took an NS call as a void (a lead for the cut came onl
 no trump draw; the existing "lead that suit low for the cut" follows. 1 = voids called with NS, 2 = voids seen in
 the play as well. Duplicate self-play 8000 deals: 1 -> 0.000 (bots seldom say NS), 2 -> -0.003 +/- 0.002. On for
 live bots at 1. Test: `test/cut_hold.js`.
+
+## Hand #4307 and the neural bots (2026-12-30)
+
+Keaton (neural card play), declarer at 33 clubs with the Jack as his only trump, led the J-diamond, then the J-heart,
+which an opponent cut. Solver at trick 2: the Jack of trumps 56, the J-heart 43. The lone-Jack rule of 2026-12-25
+never reached him: Jalaja and Keaton take their card from the net, not from the rules.
+
+- Net card play against the live rule bot (same bidding, duplicate, 1200 deals): +0.141 +/- 0.020 chips per hand
+  for the net. So the net is still the stronger card player against bots, after all the December rule work.
+- `netGuard(view, card, P)` (src/bot.js, used in src/server.js on the net's card): lone Jack of trumps on lead -> lead
+  it; a named blunder -> the rule bot's card. With it the net side scores +0.120 +/- 0.020 on the same deals.
+  Test in `test/blunder.js`.
+- Every hand the user sent, replayed on today's bots: #3655 pass and K-diamond, #3725 Ace under the Jack, #3837
+  lowest trump and lone Jack led, #4088 answers and 40 NT, #4091 9 of trumps: all hold. #3610 trick 4 still open.

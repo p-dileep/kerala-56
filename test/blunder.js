@@ -40,3 +40,16 @@ assert.strictEqual(Bot.blunder(v, 'KC0'), null);
 // leading is never judged here
 assert.strictEqual(Bot.blunder({ ...v, trick: { cards: [] } }, 'KC0'), null);
 console.log('blunder guard passed');
+
+// netGuard: the neural bots' card passes through the firm rules (hand #4307). Keaton, declarer at clubs, on lead
+// with the Jack as his only trump: whatever the net proposes, the Jack of trumps is led; a blunder is replaced.
+{
+  const hand = ['9S0', 'KS1', 'QS0', 'QS1', 'JH1', 'QH1', 'JC1'].map(card);
+  const lead = { players: 6, mySeat: 4, phase: 'playing', hand, played: [], contract: { suit: 'C', seat: 4, team: 0, value: 33, mult: 1 },
+    trick: { cards: [], leader: 4 }, legal: { cards: hand.map((c) => c.id) } };
+  assert.strictEqual(Bot.netGuard(lead, 'JH1', { ...Bot.DEFAULT_PARAMS, loneJackLead: 1, noBlunder: 1 }), 'JC1');
+  assert.strictEqual(Bot.netGuard(lead, 'JH1', Bot.DEFAULT_PARAMS), 'JH1', 'off by default');
+  const done = { ...lead, played: [{ seat: 5, card: card('JC0') }] };
+  assert.strictEqual(Bot.netGuard(done, 'JH1', { ...Bot.DEFAULT_PARAMS, loneJackLead: 1 }), 'JH1', 'the other Jack is gone: no rush');
+  console.log('net guard passed');
+}

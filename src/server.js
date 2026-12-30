@@ -550,7 +550,7 @@ function autoAct(room, seat) {
       P.altAgreed = P.probeBack; P.jackAsk = P.probeBack; P.ntCalledLead = 1;   // and a suit that team mate helped settle is not pulled to my own suit (hand #3655)
       if (Bot.LEVEL_SEARCH_BOTS.has(name) && s.kind === 'bot') { P.levelSearch = 1; P.plus2Len = 1; P.askAnswer = 1; P.oppJackShow = 1; }
     }
-    const d = netCard ? { kind: 'play', cardId: netCard } : Bot.decide(view, P);
+    const d = netCard ? { kind: 'play', cardId: Bot.netGuard(view, netCard, P) } : Bot.decide(view, P);
     if (!d) return;
     if (d.kind === 'bid') {
       const n = g.bidding.actions.length;

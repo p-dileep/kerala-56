@@ -538,6 +538,7 @@ function autoAct(room, seat) {
     if (PLAY_SEARCH && g.phase === 'playing' && g.contract && g.contract.suit === 'NT' && E.team(seat) === g.contract.team) {
       P.playSearch = 2; P.playSearchDeals = 80;
     }
+    P.trumpFirst = 2;    // bidding side: a trump no one can beat is led before a side-suit Jack (user, 2026-12-30)
     P.cutHold = 1;       // a team mate said NS in a suit I hold: keep the trumps for cutting, do not draw them
     P.takeControl = 4;   // long strong trumps: cut a team mate's plain winner firmly to stop an over-cut and take the lead (hand #4091)
     P.loneJackLead = 1; P.cutBareJack = 1;   // the Jack of trumps is not left alone to be drawn out (user, 2026-12-25)   // play-outs played by bots that follow the cards
@@ -547,7 +548,9 @@ function autoAct(room, seat) {
       P.ntCount = Bot.NT_COUNT_WITH_HUMAN;
       // a human team mate's new suit called without the Jack is a question, not a contract (probeBack, 2026-12-23)
       P.probeBack = room.seats.map((x, i) => (i !== seat && x.kind === 'human' && E.team(i) === E.team(seat) ? i : -1)).filter((i) => i >= 0);
-      P.altAgreed = P.probeBack; P.jackAsk = P.probeBack; P.ntCalledLead = 1;   // and a suit that team mate helped settle is not pulled to my own suit (hand #3655)
+      P.altAgreed = P.probeBack; P.jackAsk = P.probeBack; P.ntCalledLead = 1;
+      // our side opened: show an unshown Jack at the minimum while the bid is below 32, no level jumps (user, 2026-12-30)
+      P.showJacksMax = 32; P.showJacksSlack = 2; P.showLevelJacks = 99;   // and a suit that team mate helped settle is not pulled to my own suit (hand #3655)
       if (Bot.LEVEL_SEARCH_BOTS.has(name) && s.kind === 'bot') { P.levelSearch = 1; P.plus2Len = 1; P.askAnswer = 1; P.oppJackShow = 1; }
     }
     const d = netCard ? { kind: 'play', cardId: Bot.netGuard(view, netCard, P) } : Bot.decide(view, P);

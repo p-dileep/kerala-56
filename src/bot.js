@@ -133,6 +133,7 @@ const DEFAULT_PARAMS = {
   // cutting a trick an opponent may cut over: with at least cutRiskPts points on the table (0 = off) use the
   // lowest trump that at most cutRiskMax unseen opponent trumps can beat; cutRiskJack 1 lets that be a Jack
   cutRiskPts: 0, cutRiskMax: 1, cutRiskJack: 0,
+  trumpFirst: 0,
   discardPts: 0, cutBareJack: 0, loneJackLead: 0, cutHold: 0, safeUnseen: 0, takeControl: 0, takeControlUnseen: 3, drawToJack: 0, drawToJackOpp: 12, drawToJackSide: 0,
   noBlunder: 0,   // 1: see blunder(): the play-out may not pick a blunder, and a wasted Jack is swapped
   // discardPts: see choosePlayRules (2 = a forced 9 or Jack). playSearchKeepCut: when the rules cut a trick, the play-out
@@ -1261,6 +1262,23 @@ function blunder(view, cardId) {
 //  - a card that is a named blunder (`blunder`) is replaced by the rule bot's card
 // Net cards against the live rule bot, duplicate, 1200 deals: +0.141 +/- 0.020 chips per hand as it was,
 // +0.120 +/- 0.020 with this guard: the guard costs a little against bots and removes the plays people object to.
+// trumpFirst: about to lead a side-suit Jack while holding a trump no one can beat, and the opponents may still
+// hold trumps: lead that trump first. It takes trumps out of their hands, and the side Jack is then safer from a
+// cut (user, 2026-12-30). Returns the trump to lead instead, or null.
+function trumpBeforeJack(view, cardId, P) {
+  if (!P.trumpFirst || view.trick.cards.length || view.contract.suit === 'NT') return null;
+  if (P.trumpFirst === 2 && E.team(view.mySeat) !== view.contract.team) return null;   // 2: bidding side only
+  if (P.trumpFirst === 3 && E.team(view.mySeat) === view.contract.team) return null;   // 3: defenders only
+  const trump = view.contract.suit, legal = view.hand.filter((c) => view.legal.cards.includes(c.id));
+  const card = legal.find((c) => c.id === cardId);
+  if (!card || card.rank !== 'J' || card.suit === trump) return null;
+  const top = legal.filter((c) => c.suit === trump).sort((a, b) => pow(b) - pow(a))[0];
+  if (!top || !isMaster(top, view)) return null;
+  const T = track(view), N = view.players || 6;
+  const opps = []; for (let p = 0; p < N; p++) if (E.team(p) !== E.team(view.mySeat)) opps.push(p);
+  if (T.oppTrumps <= 0 || opps.every((o) => T.voids[o].has(trump))) return null;
+  return top.id;
+}
 function netGuard(view, cardId, P = DEFAULT_PARAMS) {
   const trump = view.contract.suit === 'NT' ? null : view.contract.suit;
   const legal = view.hand.filter((c) => view.legal.cards.includes(c.id));
@@ -1269,7 +1287,7 @@ function netGuard(view, cardId, P = DEFAULT_PARAMS) {
     if (tr.length === 1 && tr[0].rank === 'J' && !(view.played || []).some((x) => x.card.suit === trump && x.card.rank === 'J')) return tr[0].id;
   }
   if (P.noBlunder && blunder(view, cardId)) return choosePlay(view, { ...P, playSearch: 0 });
-  return cardId;
+  return trumpBeforeJack(view, cardId, P) || cardId;
 }
 function choosePlay(view, P = DEFAULT_PARAMS) {
   // playSearch: the rules pick a card, then (1: when leading, 2: on every card) the play-out may overrule it
@@ -1278,9 +1296,10 @@ function choosePlay(view, P = DEFAULT_PARAMS) {
     const led = view.trick.cards[0].card.suit;
     ruleCard = highestPoints(view.hand.filter((c) => view.legal.cards.includes(c.id) && c.suit === led && c.rank !== 'J')).id;
   }
-  if (!P.playSearch || !P.playSearchDeals || (P.playSearch < 2 && view.trick.cards.length)) return ruleCard;
-  const pick = searchPlay(view, P, ruleCard) || ruleCard;
-  return P.noBlunder && pick !== ruleCard && blunder(view, pick) ? ruleCard : pick;
+  if (!P.playSearch || !P.playSearchDeals || (P.playSearch < 2 && view.trick.cards.length)) return trumpBeforeJack(view, ruleCard, P) || ruleCard;
+  let pick = searchPlay(view, P, ruleCard) || ruleCard;
+  if (P.noBlunder && pick !== ruleCard && blunder(view, pick)) pick = ruleCard;
+  return trumpBeforeJack(view, pick, P) || pick;
 }
 function choosePlayRules(view, P = DEFAULT_PARAMS) {
   const legalIds = new Set(view.legal.cards);

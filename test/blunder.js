@@ -53,3 +53,15 @@ console.log('blunder guard passed');
   assert.strictEqual(Bot.netGuard(done, 'JH1', { ...Bot.DEFAULT_PARAMS, loneJackLead: 1 }), 'JH1', 'the other Jack is gone: no rush');
   console.log('net guard passed');
 }
+
+// trumpFirst: the bidding side leads a trump no one can beat before a side-suit Jack
+{
+  const hand = ['9S0', 'KS1', 'JH1', 'QH1', 'JC1', '9C0', 'JD0'].map(card);
+  const v = { players: 6, mySeat: 4, phase: 'playing', hand, played: [], bidding: { actions: [], opener: 4 }, contract: { suit: 'C', seat: 4, team: 0, value: 33, mult: 1 },
+    trick: { cards: [], leader: 4 }, legal: { cards: hand.map((c) => c.id) } };
+  const P = { ...Bot.DEFAULT_PARAMS, trumpFirst: 2 };
+  assert.strictEqual(Bot.netGuard(v, 'JH1', P), 'JC1', 'Jack of trumps before the Jack of hearts');
+  assert.strictEqual(Bot.netGuard(v, 'KS1', P), 'KS1', 'other leads are left alone');
+  assert.strictEqual(Bot.netGuard({ ...v, mySeat: 5 }, 'JH1', P), 'JH1', 'defenders are left alone');
+  console.log('trump first passed');
+}

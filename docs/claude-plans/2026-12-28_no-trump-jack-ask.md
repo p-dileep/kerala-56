@@ -77,3 +77,16 @@ never reached him: Jalaja and Keaton take their card from the net, not from the 
   Test in `test/blunder.js`.
 - Every hand the user sent, replayed on today's bots: #3655 pass and K-diamond, #3725 Ace under the Jack, #3837
   lowest trump and lone Jack led, #4088 answers and 40 NT, #4091 9 of trumps: all hold. #3610 trick 4 still open.
+
+## Trump before a side Jack; Jacks shown up to 32 (user, 2026-12-30)
+
+Both asked for by the user after hearing the test results; both cost a little against bots.
+- `trumpFirst` (src/bot.js `trumpBeforeJack`, applied to the rule card, the play-out's card and the net's card): on
+  lead in a trump contract, about to lead a side-suit Jack while holding a trump no one can beat and the opponents
+  may still hold trumps -> that trump is led first. Rule bots, duplicate 8000 deals: both sides -0.012 +/- 0.003
+  chips per hand, bidding side only (2) -0.005 +/- 0.002, defenders only (3) -0.007 +/- 0.002. Net cards with the
+  guard and this rule against the live rule bot: +0.096 +/- 0.025 (700 deals; guard alone +0.120 +/- 0.020 on
+  1200). Live at 2 (bidding side only). Test in `test/blunder.js`.
+- Showing Jacks: `showJacksMax` 32, `showJacksSlack` 2, `showLevelJacks` 99 (no level jump) for bots with a human
+  team mate (src/server.js); the existing rule already needs our side to have opened. Self-play as a blanket rule:
+  -0.024 +/- 0.008 chips per hand (6000 deals), -0.026 +/- 0.009 with the NT count on both sides.
